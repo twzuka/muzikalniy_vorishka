@@ -1,0 +1,169 @@
+# muzikalniy_vorishka
+
+Терминальный загрузчик треков с **фиолетовым** интерфейсом:
+
+| Источник | Как работает |
+|----------|----------------|
+| **Яндекс Музыка** | API `yandex-music` (полные треки — с аккаунтом и Плюсом) |
+| **Spotify** | `spotdl` (метаданные Spotify → аудио с YouTube) |
+| **SoundCloud** | `yt-dlp` |
+
+Только для личного офлайн-прослушивания. Соблюдайте условия сервисов и авторские права.
+
+---
+
+## Clone (GitHub)
+
+```bash
+git clone git@github.com:YOUR_USER/muzikalniy_vorishka.git
+cd muzikalniy_vorishka
+```
+
+или HTTPS:
+
+```bash
+git clone https://github.com/YOUR_USER/muzikalniy_vorishka.git
+cd muzikalniy_vorishka
+```
+
+---
+
+## Быстрый старт (любой ПК)
+
+### Windows
+
+1. Установите [Python 3.10+](https://www.python.org/downloads/)  
+   (галочка **Add python.exe to PATH**)
+2. (Рекомендуется) [ffmpeg](https://ffmpeg.org/download.html) или:
+   ```bat
+   winget install Gyan.FFmpeg
+   ```
+3. Дважды кликните **`install.bat`** — создаст `.venv` и поставит библиотеки  
+   (прокси VPN на время pip отключается автоматически)
+4. Дважды кликните **`run.bat`** — откроется меню
+
+Или в PowerShell:
+
+```powershell
+cd путь\к\muzikalniy_vorishka
+.\install.bat
+.\run.bat
+```
+
+### Linux / macOS
+
+```bash
+cd muzikalniy_vorishka
+chmod +x install.sh run.sh
+./install.sh
+./run.sh
+```
+
+ffmpeg:
+
+```bash
+# Ubuntu/Debian
+sudo apt install ffmpeg
+# macOS
+brew install ffmpeg
+```
+
+### Без скриптов
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# Unix:    source .venv/bin/activate
+python -m pip install -r requirements.txt
+python main.py
+```
+
+При первом запуске `main.py` сам предложит установить недостающие пакеты из `requirements.txt`.
+
+---
+
+## Меню
+
+1. Выбор сервиса: Яндекс / Spotify / SoundCloud / Настройки  
+2. Действие (трек, поиск, альбом, плейлист…)  
+3. Файлы → папка **`downloads/`** рядом с программой  
+
+### Яндекс Музыка
+
+В меню: **Войти в аккаунт** (OAuth Device Flow).  
+Токен: `~/.muzikalniy_vorishka_token`  
+или переменные `MUZIKALNIY_VORISHKA_TOKEN` / `YANDEX_MUSIC_TOKEN`.
+
+### Прокси
+
+**Настройки → Прокси**, например `socks5://127.0.0.1:10808`  
+или `MUZIKALNIY_VORISHKA_PROXY` / `YANDEX_MUSIC_PROXY`.
+
+---
+
+## Структура
+
+```
+muzikalniy_vorishka/
+├── main.py                 # точка входа (+ автопроверка библиотек)
+├── install.bat / run.bat   # Windows
+├── install.sh / run.sh     # Linux / macOS
+├── requirements.txt        # все нужные pip-пакеты
+├── README.md
+├── downloads/              # сюда кладутся треки (создаётся сама)
+└── muzikalniy_vorishka/    # код
+    ├── ui.py               # интерфейс
+    ├── config.py
+    ├── common.py
+    ├── paths.py
+    └── sources/
+        ├── yandex.py
+        ├── spotify.py
+        └── soundcloud.py
+```
+
+---
+
+## requirements.txt
+
+| Пакет | Зачем |
+|-------|--------|
+| `yandex-music` | Яндекс Музыка |
+| `yt-dlp` | SoundCloud (и движок spotdl) |
+| `spotdl` | Spotify |
+| `rich` | цветное меню |
+| `mutagen` | теги и обложки |
+| `requests` + `urllib3` + … | HTTP |
+| `PySocks` | SOCKS-прокси |
+| `typing-extensions` | yandex-music |
+
+Системно (не pip): **Python 3.10+**, **ffmpeg** (Spotify / SoundCloud / mp3).
+
+---
+
+## Перенос на другой компьютер
+
+1. Скопируйте всю папку проекта (`.venv` можно не копировать)  
+2. На новом ПК: `install.bat` / `./install.sh`  
+3. `run.bat` / `./run.sh`  
+
+Токен Яндекса лежит в домашней папке пользователя — на новом ПК снова **Войти в аккаунт**.
+
+## Проверка
+
+```powershell
+python tests\test_smoke.py
+```
+
+Ожидается: `4/4 passed` (live-тест Яндекса пропускается без токена).
+
+## ffmpeg
+
+Программа ищет ffmpeg в:
+
+- PATH  
+- WinGet Links (`%LOCALAPPDATA%\Microsoft\WinGet\Links\`)  
+- типовые пути (`C:\ffmpeg\bin`, `/usr/bin`, …)  
+- локальную копию spotdl  
+
+Если winget поставил FFmpeg, но команда `ffmpeg` «не находится» — перезапустите терминал или добавьте Links в PATH. Spotify/SoundCloud всё равно найдут бинарник автоматически.
