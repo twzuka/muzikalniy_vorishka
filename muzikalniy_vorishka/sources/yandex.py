@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -332,39 +333,207 @@ def get_album_tracks(client, target: str) -> tuple[str, list]:
     return folder_name, tracks
 
 
-def get_playlist_tracks(client, target: str) -> tuple[str, list]:
-    import re
+# UUID плейлиста (новый формат Яндекс Музыки)
+_PLAYLIST_UUID_RE = re.compile(
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+    re.I,
+)
+_URL_USER_PLAYLIST_RE = re.compile(
+    r"(?:music\.yandex\.(?:ru|com|by|kz)|music\.yandex)"
+    r"/users/([^/?#]+)/playlists/(\d+)",
+    re.I,
+)
+_URL_UUID_PLAYLIST_RE = re.compile(
+    r"(?:music\.yandex\.(?:ru|com|by|kz)|music\.yandex)"
+    r"/playlists/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})",
+    re.I,
+)
+
+
+def parse_playlist_ref(raw: str) -> dict:
+    """
+    Преобразует любой пользовательский ввод в параметры API.
+
+    Принимает:
+      - полную ссылку .../users/{owner}/playlists/{kind}
+      - полную ссылку .../playlists/{uuid}
+      - UUID (27cd9d80-c1e1-89d9-ae57-4e0ff42ef3f6)
+      - owner:kind  (логин:номер или uid:номер)
+      - просто число kind (плейлист текущего пользователя)
+
+    Returns:
+        dict:
+          mode: "uuid" | "owner_kind" | "kind"
+          uuid / owner / kind — заполнены по mode
+    """
+    text = (raw or "").strip()
+    if not text:
+        raise ValueError(
+            "Пустой ввод. Вставь ссылку на плейлист или его ID "
+            "(например: 27cd9d80-c1e1-89d9-ae57-4e0ff42ef3f6)"
+        )
+
+    # 1) URL: /users/{owner}/playlists/{kind}
+    m = _URL_USER_PLAYLIST_RE.search(text)
+    if m:
+        return {
+            "mode": "owner_kind",
+            "owner": m.group(1),
+            "kind": m.group(2),
+            "uuid": None,
+        }
+
+    # 2) URL: /playlists/{uuid}
+    m = _URL_UUID_PLAYLIST_RE.search(text)
+    if m:
+        return {
+            "mode": "uuid",
+            "uuid": m.group(1).lower(),
+            "owner": None,
+            "kind": None,
+        }
+
+    # 3) owner:kind  (login:1000 / uid:1000); kind может быть UUID
+    if ":" in text and "://" not in text:
+        owner, kind = text.split(":", 1)
+        owner, kind = owner.strip(), kind.strip()
+        if owner and kind:
+            if _PLAYLIST_UUID_RE.fullmatch(kind):
+                return {
+                    "mode": "uuid",
+                    "uuid": kind.lower(),
+                    "owner": None,
+                    "kind": None,
+                }
+            return {
+                "mode": "owner_kind",
+                "owner": owner,
+                "kind": kind,
+                "uuid": None,
+            }
+
+    # 4) Голый UUID или UUID внутри произвольной строки
+    m = _PLAYLIST_UUID_RE.search(text)
+    if m:
+        return {
+            "mode": "uuid",
+            "uuid": m.group(0).lower(),
+            "owner": None,
+            "kind": None,
+        }
+
+    # 5) Только число — kind текущего пользователя
+    if text.isdigit():
+        return {
+            "mode": "kind",
+            "kind": text,
+            "owner": None,
+            "uuid": None,
+        }
+
+    raise ValueError(
+        "Не удалось разобрать плейлист.\n"
+        "Вставь ссылку на плейлист или его ID "
+        "(например: 27cd9d80-c1e1-89d9-ae57-4e0ff42ef3f6)\n"
+        "Также подойдут: https://music.yandex.ru/users/…/playlists/1000 "
+        "или login:1000"
+    )
+
+
+def _fetch_playlist_tracks_list(playlist) -> list:
     from yandex_music.exceptions import YandexMusicError
 
-    raw = target.strip()
-    m = re.search(
-        r"(?:music\.yandex\.(?:ru|com|by|kz)|music\.yandex)/users/([^/]+)/playlists/(\d+)",
-        raw,
-        re.I,
-    )
-    if m:
-        owner, kind_id = m.group(1), m.group(2)
-    elif ":" in raw:
-        owner, kind_id = raw.split(":", 1)
-    else:
-        raise ValueError("Нужна ссылка на плейлист или owner:kind")
-
-    playlist = client.users_playlists(kind_id, owner)
-    if not playlist:
-        raise ValueError("Плейлист не найден")
-
-    title = sanitize_filename(playlist.title or f"{owner}_{kind_id}")
     tracks = []
-    for st in playlist.tracks or []:
+    short_list = list(playlist.tracks or [])
+    if not short_list and hasattr(playlist, "fetch_tracks"):
         try:
-            if hasattr(st, "fetch_track"):
+            short_list = list(playlist.fetch_tracks() or [])
+        except (YandexMusicError, AttributeError, TypeError):
+            short_list = []
+
+    missing_ids: list[str] = []
+    for st in short_list:
+        try:
+            # TrackShort часто уже содержит полный .track — не дергаем API
+            embedded = getattr(st, "track", None)
+            if embedded is not None and getattr(embedded, "title", None) is not None:
+                tracks.append(embedded)
+                continue
+            # уже полный Track
+            if getattr(st, "title", None) is not None and not hasattr(st, "fetch_track"):
+                tracks.append(st)
+                continue
+            tid = getattr(st, "track_id", None) or getattr(st, "id", None)
+            if tid is not None:
+                missing_ids.append(str(tid))
+            elif hasattr(st, "fetch_track"):
                 t = st.fetch_track()
                 if t:
                     tracks.append(t)
-            elif getattr(st, "track", None):
-                tracks.append(st.track)
         except (YandexMusicError, AttributeError):
             continue
+
+    # догрузка оставшихся одним (или несколькими) запросами
+    if missing_ids and getattr(playlist, "client", None):
+        client = playlist.client
+        chunk = 50
+        for i in range(0, len(missing_ids), chunk):
+            batch = missing_ids[i : i + chunk]
+            try:
+                fetched = client.tracks(batch) or []
+                for t in fetched:
+                    if t:
+                        tracks.append(t)
+            except YandexMusicError:
+                for tid in batch:
+                    try:
+                        one = client.tracks([tid])
+                        if one and one[0]:
+                            tracks.append(one[0])
+                    except YandexMusicError:
+                        continue
+
+    return tracks
+
+
+def get_playlist_tracks(client, target: str) -> tuple[str, list]:
+    """Скачать треки плейлиста по ссылке / UUID / owner:kind / kind."""
+    from yandex_music.exceptions import YandexMusicError
+
+    ref = parse_playlist_ref(target)
+    playlist = None
+
+    try:
+        if ref["mode"] == "uuid":
+            playlist = client.playlist(ref["uuid"])
+            # fallback: иногда UUID отдают только через playlists_list + fetch
+            if playlist is None:
+                raise ValueError(f"Плейлист с UUID {ref['uuid']} не найден")
+        elif ref["mode"] == "owner_kind":
+            playlist = client.users_playlists(ref["kind"], ref["owner"])
+        else:  # kind — текущего пользователя
+            playlist = client.users_playlists(ref["kind"])
+    except YandexMusicError as e:
+        raise ValueError(f"Не удалось получить плейлист: {e}") from e
+
+    if not playlist:
+        raise ValueError(
+            "Плейлист не найден. Проверь ссылку или ID "
+            "(пример: 27cd9d80-c1e1-89d9-ae57-4e0ff42ef3f6)"
+        )
+
+    # если tracks пустые, а есть uuid — перезапросить полный объект
+    if not (playlist.tracks) and getattr(playlist, "playlist_uuid", None):
+        try:
+            full = client.playlist(playlist.playlist_uuid)
+            if full:
+                playlist = full
+        except YandexMusicError:
+            pass
+
+    label = playlist.title or ref.get("uuid") or f"{ref.get('owner')}:{ref.get('kind')}"
+    title = sanitize_filename(str(label))
+    tracks = _fetch_playlist_tracks_list(playlist)
     return title, tracks
 
 
