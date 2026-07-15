@@ -301,10 +301,28 @@ def yandex_menu(settings: Settings) -> None:
                     log(f"[ok] Готово: {ok} ок, {fail} ошибок")
 
             elif action == "playlist":
-                target = ask("Ссылка на плейлист (или owner:kind)")
+                console.print(
+                    "[muted]Вставь ссылку на плейлист или его ID "
+                    "(например: 27cd9d80-c1e1-89d9-ae57-4e0ff42ef3f6)[/]\n"
+                    "[muted]Также: music.yandex.ru/users/…/playlists/1000 "
+                    "или login:1000[/]"
+                )
+                target = ask(
+                    "Ссылка / ID плейлиста",
+                    default="",
+                )
                 if not target:
                     continue
-                folder, tracks = ym.get_playlist_tracks(client, target)
+                try:
+                    folder, tracks = ym.get_playlist_tracks(client, target)
+                except ValueError as e:
+                    log(f"[err] {e}")
+                    pause()
+                    continue
+                if not tracks:
+                    log("[err] В плейлисте нет доступных треков")
+                    pause()
+                    continue
                 log(f"[..] Плейлист: {folder} ({len(tracks)} треков)")
                 if Confirm.ask("[prompt]Скачать все?[/]", default=True, console=console):
                     sub = replace(settings, output=settings.output / folder)
