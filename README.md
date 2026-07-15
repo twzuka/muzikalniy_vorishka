@@ -1,5 +1,7 @@
 # muzikalniy_vorishka
 
+[![Release](https://img.shields.io/badge/release-v0.0.0-a855f7)](https://github.com/twzuka/muzikalniy_vorishka/releases/tag/v0.0.0)
+
 Терминальный загрузчик треков с **фиолетовым** интерфейсом:
 
 | Источник | Как работает |
