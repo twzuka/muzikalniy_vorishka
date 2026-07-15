@@ -15,14 +15,14 @@
 ## Clone (GitHub)
 
 ```bash
-git clone git@github.com:YOUR_USER/muzikalniy_vorishka.git
+git clone git@github.com:twzuka/muzikalniy_vorishka.git
 cd muzikalniy_vorishka
 ```
 
 или HTTPS:
 
 ```bash
-git clone https://github.com/YOUR_USER/muzikalniy_vorishka.git
+git clone https://github.com/twzuka/muzikalniy_vorishka.git
 cd muzikalniy_vorishka
 ```
 
