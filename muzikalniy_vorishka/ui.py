@@ -1,0 +1,553 @@
+"""Purple-accented interactive terminal UI."""
+
+from __future__ import annotations
+
+import sys
+from dataclasses import replace
+from pathlib import Path
+from typing import Optional
+
+from rich import box
+from rich.align import Align
+from rich.console import Console, Group
+from rich.panel import Panel
+from rich.prompt import Confirm, IntPrompt, Prompt
+from rich.rule import Rule
+from rich.table import Table
+from rich.text import Text
+from rich.theme import Theme
+
+from muzikalniy_vorishka.common import check_ffmpeg
+from muzikalniy_vorishka.config import Settings
+from muzikalniy_vorishka.sources import soundcloud as sc
+from muzikalniy_vorishka.sources import spotify as sp
+from muzikalniy_vorishka.sources import yandex as ym
+
+# ── Purple palette ──────────────────────────────────────────────────────────
+# violet / purple accents on dark base
+PURPLE_THEME = Theme(
+    {
+        "accent": "#c084fc",
+        "accent.dim": "#7c3aed",
+        "accent.bright": "#e9d5ff",
+        "title": "bold #e9d5ff",
+        "subtitle": "#a78bfa",
+        "ok": "bold #34d399",
+        "err": "bold #f87171",
+        "warn": "bold #fbbf24",
+        "muted": "#6b7280",
+        "menu": "#d8b4fe",
+        "num": "bold #a855f7",
+        "panel.border": "#7c3aed",
+        "prompt": "bold #c084fc",
+    }
+)
+
+BANNER = r"""
+                    ╔═══════════════════════════╗
+                    ║   muzikalniy_vorishka     ║
+                    ║   ♪  music downloader  ♪  ║
+                    ╚═══════════════════════════╝
+"""
+
+console = Console(theme=PURPLE_THEME)
+
+
+def log(msg: str) -> None:
+    """Map [ok]/[err] tags to colored rich output."""
+    if msg.startswith("[ok]"):
+        console.print(f"  [ok]✓[/] {msg[4:].lstrip()}")
+    elif msg.startswith("[err]"):
+        console.print(f"  [err]✗[/] {msg[5:].lstrip()}")
+    elif msg.startswith("[warn]"):
+        console.print(f"  [warn]![/] {msg[6:].lstrip()}")
+    elif msg.startswith("[skip]"):
+        console.print(f"  [muted]·[/] {msg[6:].lstrip()}", style="muted")
+    elif msg.startswith("[..]"):
+        console.print(f"  [accent.dim]…[/] {msg[4:].lstrip()}", style="subtitle")
+    elif msg.startswith("[") and "/" in msg[:8]:
+        console.print(f"  [num]{msg}[/]", style="muted")
+    else:
+        console.print(f"  {msg}")
+
+
+def clear_screen() -> None:
+    console.clear()
+
+
+def show_banner() -> None:
+    art = Text(BANNER, style="accent")
+    subtitle = Text("Yandex Music  ·  Spotify  ·  SoundCloud", style="subtitle")
+    note = Text(
+        "для личного офлайн-прослушивания · соблюдайте авторские права",
+        style="muted",
+    )
+    body = Group(
+        Align.center(art),
+        Align.center(subtitle),
+        Align.center(note),
+    )
+    console.print(
+        Panel(
+            body,
+            border_style="accent.dim",
+            box=box.DOUBLE,
+            padding=(0, 2),
+        )
+    )
+    console.print()
+
+
+def menu(
+    title: str,
+    options: list[tuple[str, str]],
+    *,
+    allow_back: bool = True,
+    back_label: str = "Назад",
+) -> Optional[str]:
+    """
+    options: list of (key, label). key is returned.
+    Returns None if back/quit chosen via 0.
+    """
+    table = Table(
+        show_header=False,
+        box=box.SIMPLE,
+        padding=(0, 2),
+        expand=False,
+    )
+    table.add_column("n", style="num", width=4, justify="right")
+    table.add_column("item", style="menu")
+
+    keys: list[Optional[str]] = []
+    for i, (key, label) in enumerate(options, 1):
+        table.add_row(str(i), label)
+        keys.append(key)
+
+    if allow_back:
+        table.add_row("0", f"[muted]{back_label}[/]")
+        keys.append(None)
+
+    console.print(
+        Panel(
+            table,
+            title=f"[title]{title}[/]",
+            border_style="accent.dim",
+            box=box.ROUNDED,
+            padding=(0, 1),
+        )
+    )
+
+    default = "0" if allow_back else "1"
+    while True:
+        try:
+            choice = Prompt.ask(
+                "[prompt]Выбор[/]",
+                default=default,
+                console=console,
+            ).strip()
+        except (EOFError, KeyboardInterrupt):
+            console.print()
+            return None
+        if choice == "":
+            choice = default
+        if not choice.isdigit():
+            console.print("[err]Введите номер из меню[/]")
+            continue
+        n = int(choice)
+        if allow_back and n == 0:
+            return None
+        if 1 <= n <= len(options):
+            return options[n - 1][0]
+        console.print("[err]Нет такого пункта[/]")
+
+
+def ask(text: str, default: str = "") -> str:
+    try:
+        if default:
+            return Prompt.ask(
+                f"[prompt]{text}[/]", default=default, console=console
+            ).strip()
+        return Prompt.ask(f"[prompt]{text}[/]", console=console).strip()
+    except (EOFError, KeyboardInterrupt):
+        console.print()
+        return default or ""
+
+
+def ask_int(text: str, default: int, minimum: int = 0) -> int:
+    while True:
+        try:
+            val = IntPrompt.ask(
+                f"[prompt]{text}[/]", default=default, console=console
+            )
+        except (EOFError, KeyboardInterrupt):
+            console.print()
+            return default
+        if val >= minimum:
+            return val
+        console.print(f"[err]Минимум {minimum}[/]")
+
+
+def pause() -> None:
+    console.print()
+    try:
+        Prompt.ask("[muted]Enter — продолжить[/]", default="", console=console)
+    except (EOFError, KeyboardInterrupt):
+        console.print()
+
+
+def status_bar(settings: Settings) -> None:
+    from muzikalniy_vorishka.paths import project_root
+
+    token_ok = bool(ym.load_token(settings))
+    ffmpeg_ok = check_ffmpeg()
+    try:
+        out_disp = settings.output.relative_to(project_root())
+    except ValueError:
+        out_disp = settings.output
+    parts = [
+        f"[accent]выход:[/] {out_disp}",
+        f"[accent]бит:[/] {settings.bitrate}",
+        f"[accent]формат:[/] {settings.codec}",
+        f"[accent]YM:[/] {'[ok]токен[/]' if token_ok else '[warn]нет токена[/]'}",
+        f"[accent]ffmpeg:[/] {'[ok]ok[/]' if ffmpeg_ok else '[err]нет[/]'}",
+    ]
+    console.print(Rule(style="accent.dim"))
+    console.print("  " + "  ·  ".join(parts))
+    console.print(Rule(style="accent.dim"))
+    console.print()
+
+
+# ── Source menus ────────────────────────────────────────────────────────────
+
+def yandex_menu(settings: Settings) -> None:
+    while True:
+        clear_screen()
+        show_banner()
+        status_bar(settings)
+        action = menu(
+            "Яндекс Музыка",
+            [
+                ("track", "Скачать трек (ссылка / ID / название)"),
+                ("search", "Поиск и выбор трека"),
+                ("album", "Скачать альбом"),
+                ("playlist", "Скачать плейлист"),
+                ("likes", "«Мне нравится»"),
+                ("login", "Войти в аккаунт (OAuth)"),
+            ],
+            back_label="К выбору сервиса",
+        )
+        if action is None:
+            return
+
+        try:
+            if action == "login":
+                console.print()
+                ym.login(settings, log)
+                pause()
+                continue
+
+            client = ym.create_client(settings, log)
+            console.print()
+
+            if action == "track":
+                target = ask("Ссылка, ID или название трека")
+                if not target:
+                    continue
+                track = ym.get_track(client, target)
+                if not track:
+                    log("[err] Трек не найден")
+                else:
+                    info = ym.track_display(track)
+                    console.print(
+                        Panel(
+                            f"[accent.bright]{info['label']}[/]\n"
+                            f"[muted]{info['album']} · {info['duration']} · id={info['id']}[/]",
+                            border_style="accent.dim",
+                            title="[title]Трек[/]",
+                        )
+                    )
+                    if Confirm.ask("[prompt]Скачать?[/]", default=True, console=console):
+                        ym.download_track(track, settings, log)
+
+            elif action == "search":
+                query = ask("Поиск")
+                if not query:
+                    continue
+                limit = ask_int("Сколько результатов", 10, 1)
+                found = ym.search_tracks(client, query, limit)
+                if not found:
+                    log("[err] Ничего не найдено")
+                    pause()
+                    continue
+                opts = []
+                for i, t in enumerate(found):
+                    d = ym.track_display(t)
+                    opts.append((str(i), f"{d['label']}  [muted]{d['duration']}[/]"))
+                pick = menu("Результаты", opts, back_label="Отмена")
+                if pick is None:
+                    continue
+                track = found[int(pick)]
+                ym.download_track(track, settings, log)
+
+            elif action == "album":
+                target = ask("Ссылка или ID альбома")
+                if not target:
+                    continue
+                folder, tracks = ym.get_album_tracks(client, target)
+                log(f"[..] Альбом: {folder} ({len(tracks)} треков)")
+                if Confirm.ask("[prompt]Скачать все?[/]", default=True, console=console):
+                    sub = replace(settings, output=settings.output / folder)
+                    ok, fail = ym.download_many(tracks, sub, log)
+                    log(f"[ok] Готово: {ok} ок, {fail} ошибок")
+
+            elif action == "playlist":
+                target = ask("Ссылка на плейлист (или owner:kind)")
+                if not target:
+                    continue
+                folder, tracks = ym.get_playlist_tracks(client, target)
+                log(f"[..] Плейлист: {folder} ({len(tracks)} треков)")
+                if Confirm.ask("[prompt]Скачать все?[/]", default=True, console=console):
+                    sub = replace(settings, output=settings.output / folder)
+                    ok, fail = ym.download_many(tracks, sub, log)
+                    log(f"[ok] Готово: {ok} ок, {fail} ошибок")
+
+            elif action == "likes":
+                if not ym.load_token(settings):
+                    log("[err] Нужен вход в аккаунт")
+                    pause()
+                    continue
+                limit = ask_int("Лимит (0 = все)", 0, 0)
+                tracks = ym.get_likes_tracks(client, limit)
+                if not tracks:
+                    log("[err] Список пуст")
+                else:
+                    log(f"[..] Треков: {len(tracks)}")
+                    if Confirm.ask("[prompt]Скачать?[/]", default=True, console=console):
+                        sub = replace(settings, output=settings.output / "likes")
+                        ok, fail = ym.download_many(tracks, sub, log)
+                        log(f"[ok] Готово: {ok} ок, {fail} ошибок")
+
+        except Exception as e:
+            log(f"[err] {e}")
+
+        pause()
+
+
+def spotify_menu(settings: Settings) -> None:
+    while True:
+        clear_screen()
+        show_banner()
+        status_bar(settings)
+        console.print(
+            Panel(
+                "[subtitle]Spotify → метаданные · аудио подбирается с YouTube (spotDL)[/]\n"
+                "[muted]Нужны: pip install spotdl · ffmpeg в PATH[/]",
+                border_style="accent.dim",
+                box=box.ROUNDED,
+            )
+        )
+        console.print()
+        action = menu(
+            "Spotify",
+            [
+                ("url", "Скачать по ссылке (трек / альбом / плейлист)"),
+                ("search", "Скачать по названию (поиск)"),
+            ],
+            back_label="К выбору сервиса",
+        )
+        if action is None:
+            return
+
+        if not sp.spotdl_available():
+            log("[err] spotdl не установлен:  pip install spotdl")
+            pause()
+            continue
+
+        console.print()
+        try:
+            if action == "url":
+                url = ask("Ссылка open.spotify.com/…")
+                if not url:
+                    continue
+                if not sp.is_spotify_url(url):
+                    log("[warn] Похоже, это не Spotify-ссылка — всё равно попробуем")
+                sp.download(url, settings, log)
+            elif action == "search":
+                query = ask("Название трека / исполнитель")
+                if not query:
+                    continue
+                sp.download(query, settings, log)
+        except Exception as e:
+            log(f"[err] {e}")
+
+        pause()
+
+
+def soundcloud_menu(settings: Settings) -> None:
+    while True:
+        clear_screen()
+        show_banner()
+        status_bar(settings)
+        console.print(
+            Panel(
+                "[subtitle]SoundCloud · yt-dlp[/]\n"
+                "[muted]Нужны: pip install yt-dlp · ffmpeg для mp3[/]",
+                border_style="accent.dim",
+                box=box.ROUNDED,
+            )
+        )
+        console.print()
+        action = menu(
+            "SoundCloud",
+            [
+                ("url", "Скачать по ссылке (трек / сет / плейлист)"),
+                ("search", "Поиск и скачивание"),
+            ],
+            back_label="К выбору сервиса",
+        )
+        if action is None:
+            return
+
+        if not check_ffmpeg():
+            log("[warn] ffmpeg не найден — конвертация в mp3 может не сработать")
+
+        console.print()
+        try:
+            if action == "url":
+                url = ask("Ссылка soundcloud.com/…")
+                if not url:
+                    continue
+                try:
+                    desc = sc.describe_url(url, settings)
+                    log(f"[..] {desc}")
+                except Exception as e:
+                    log(f"[warn] превью: {e}")
+                if Confirm.ask("[prompt]Скачать?[/]", default=True, console=console):
+                    sc.download_url(url, settings, log)
+
+            elif action == "search":
+                query = ask("Поиск на SoundCloud")
+                if not query:
+                    continue
+                limit = ask_int("Сколько результатов", 10, 1)
+                with console.status("[accent]Поиск…[/]", spinner="dots"):
+                    results = sc.search(query, settings, limit)
+                if not results:
+                    log("[err] Ничего не найдено")
+                    pause()
+                    continue
+                opts = [
+                    (str(i), f"{r['label']}  [muted]{r['duration']}[/]")
+                    for i, r in enumerate(results)
+                ]
+                pick = menu("Результаты", opts, back_label="Отмена")
+                if pick is None:
+                    continue
+                item = results[int(pick)]
+                url = item.get("url") or ""
+                if not url:
+                    log("[err] Нет URL у результата")
+                else:
+                    log(f"[..] {item['label']}")
+                    sc.download_url(url, settings, log)
+
+        except Exception as e:
+            log(f"[err] {e}")
+
+        pause()
+
+
+def settings_menu(settings: Settings) -> None:
+    clear_screen()
+    show_banner()
+    console.print(
+        Panel(
+            f"[accent]Папка:[/]   {settings.output.resolve()}\n"
+            f"[accent]Битрейт:[/] {settings.bitrate} kbps\n"
+            f"[accent]Кодек:[/]   {settings.codec}\n"
+            f"[accent]Прокси:[/]  {settings.proxy or '—'}\n"
+            f"[accent]Шаблон:[/]  {settings.template}",
+            title="[title]Настройки[/]",
+            border_style="accent.dim",
+        )
+    )
+    console.print()
+    action = menu(
+        "Изменить",
+        [
+            ("output", "Папка загрузок"),
+            ("bitrate", "Битрейт"),
+            ("codec", "Кодек (mp3 / aac)"),
+            ("proxy", "Прокси"),
+            ("template", "Шаблон имени файла"),
+        ],
+        back_label="Назад",
+    )
+    if action is None:
+        return
+    if action == "output":
+        path = ask("Путь к папке", str(settings.output))
+        if path:
+            p = Path(path).expanduser()
+            if not p.is_absolute():
+                from muzikalniy_vorishka.paths import project_root
+
+                p = (project_root() / p).resolve()
+            settings.output = p
+    elif action == "bitrate":
+        settings.bitrate = ask_int("Битрейт (64/128/192/320)", settings.bitrate, 32)
+    elif action == "codec":
+        c = ask("Кодек: mp3 или aac", settings.codec).lower()
+        if c in ("mp3", "aac", "m4a", "opus"):
+            settings.codec = "aac" if c == "m4a" else c
+    elif action == "proxy":
+        p = ask("Прокси (пусто = сбросить)", settings.proxy or "")
+        settings.proxy = p or None
+    elif action == "template":
+        settings.template = ask(
+            "Шаблон ({artist} {title} {album} {track} {id})",
+            settings.template,
+        )
+    log("[ok] Сохранено (на время сессии)")
+    pause()
+
+
+def run_app(settings: Optional[Settings] = None) -> int:
+    settings = settings or Settings()
+    settings.resolve()
+
+    if hasattr(sys.stdout, "reconfigure"):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8")
+        except Exception:
+            pass
+
+    while True:
+        clear_screen()
+        show_banner()
+        status_bar(settings)
+
+        source = menu(
+            "Откуда скачать?",
+            [
+                ("yandex", "Яндекс Музыка"),
+                ("spotify", "Spotify"),
+                ("soundcloud", "SoundCloud"),
+                ("settings", "Настройки"),
+            ],
+            back_label="Выход",
+        )
+
+        if source is None:
+            console.print()
+            console.print(Align.center(Text("До встречи ✨", style="accent")))
+            console.print()
+            return 0
+        if source == "yandex":
+            yandex_menu(settings)
+        elif source == "spotify":
+            spotify_menu(settings)
+        elif source == "soundcloud":
+            soundcloud_menu(settings)
+        elif source == "settings":
+            settings_menu(settings)

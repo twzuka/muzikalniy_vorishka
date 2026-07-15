@@ -1,0 +1,179 @@
+"""Spotify download backend via spotdl (metadata from Spotify, audio from YouTube)."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Callable, Optional
+
+from muzikalniy_vorishka.common import (
+    check_ffmpeg,
+    ensure_dir,
+    sanitize_filename,
+    which_ffmpeg,
+)
+from muzikalniy_vorishka.config import Settings
+
+LogFn = Callable[[str], None]
+
+_ffmpeg_ready: Optional[bool] = None
+
+
+def _log_default(msg: str) -> None:
+    print(msg)
+
+
+def spotdl_available() -> bool:
+    try:
+        import spotdl  # noqa: F401
+
+        return True
+    except ImportError:
+        return shutil.which("spotdl") is not None
+
+
+def _spotdl_cmd() -> list[str]:
+    if shutil.which("spotdl"):
+        return ["spotdl"]
+    return [sys.executable, "-m", "spotdl"]
+
+
+def ensure_ffmpeg(log: LogFn = _log_default) -> bool:
+    """Ensure ffmpeg is available (PATH, WinGet, or spotdl local copy)."""
+    global _ffmpeg_ready
+    if _ffmpeg_ready is True:
+        return True
+    if check_ffmpeg():
+        _ffmpeg_ready = True
+        return True
+
+    try:
+        from spotdl.utils.ffmpeg import (
+            download_ffmpeg,
+            get_local_ffmpeg,
+            is_ffmpeg_installed,
+        )
+    except ImportError:
+        log(
+            "[err] ffmpeg не найден. Установите: winget install Gyan.FFmpeg\n"
+            "      или: python -m spotdl --download-ffmpeg"
+        )
+        _ffmpeg_ready = False
+        return False
+
+    if is_ffmpeg_installed() or get_local_ffmpeg():
+        _ffmpeg_ready = True
+        return True
+
+    log("[..] Скачиваю ffmpeg через spotdl (один раз)…")
+    try:
+        path = download_ffmpeg()
+        if path or is_ffmpeg_installed() or get_local_ffmpeg() or check_ffmpeg():
+            log(f"[ok] ffmpeg: {path or get_local_ffmpeg() or which_ffmpeg()}")
+            _ffmpeg_ready = True
+            return True
+    except Exception as e:
+        log(f"[err] не удалось скачать ffmpeg: {e}")
+
+    log(
+        "[err] ffmpeg обязателен для Spotify.\n"
+        "      winget install Gyan.FFmpeg\n"
+        "      или: python -m spotdl --download-ffmpeg"
+    )
+    _ffmpeg_ready = False
+    return False
+
+
+def _local_ffmpeg_path() -> Optional[str]:
+    return which_ffmpeg()
+
+
+def download(
+    query: str,
+    settings: Settings,
+    log: LogFn = _log_default,
+    subfolder: Optional[str] = None,
+) -> int:
+    """
+    Download by Spotify URL or search query.
+    Returns process exit code (0 = success).
+    """
+    if not spotdl_available():
+        log("[err] spotdl не установлен:  pip install spotdl")
+        return 1
+
+    if not ensure_ffmpeg(log):
+        return 1
+
+    out = ensure_dir(settings.resolved_output())
+    if subfolder:
+        out = ensure_dir(out / sanitize_filename(subfolder))
+
+    fmt = "mp3" if settings.codec in ("mp3", "aac") else settings.codec
+    if settings.codec == "aac":
+        fmt = "m4a"
+    bitrate = f"{settings.bitrate}k"
+
+    output_template = str(
+        out
+        / (
+            settings.template.replace("{artist}", "{artists}")
+            .replace("{title}", "{title}")
+            .replace("{album}", "{album}")
+            .replace("{track}", "{track-number}")
+            .replace("{id}", "{track-id}")
+        )
+    )
+
+    cmd = [
+        *_spotdl_cmd(),
+        "download",
+        query,
+        "--output",
+        output_template,
+        "--format",
+        fmt,
+        "--bitrate",
+        bitrate,
+        "--overwrite",
+        "skip" if settings.skip_existing else "force",
+    ]
+
+    ff = _local_ffmpeg_path()
+    if ff:
+        cmd.extend(["--ffmpeg", ff])
+
+    log(f"[..] spotdl: {query}")
+    log(f"[..] папка: {out.resolve()}")
+
+    env = os.environ.copy()
+    if settings.proxy:
+        env["HTTP_PROXY"] = settings.proxy
+        env["HTTPS_PROXY"] = settings.proxy
+        env["ALL_PROXY"] = settings.proxy
+
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=str(Path.cwd()),
+            env=env,
+        )
+        if proc.returncode == 0:
+            log(f"[ok] Готово → {out.resolve()}")
+        else:
+            log(f"[err] spotdl завершился с кодом {proc.returncode}")
+        return proc.returncode
+    except FileNotFoundError:
+        log("[err] spotdl не найден. Установите:  pip install spotdl")
+        return 1
+    except Exception as e:
+        log(f"[err] {e}")
+        return 1
+
+
+def is_spotify_url(text: str) -> bool:
+    t = text.lower()
+    return "open.spotify.com" in t or t.startswith("spotify:")
