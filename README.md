@@ -208,6 +208,12 @@ $env:MUSIC_INTEGRATION = "1"
 python -m pytest -q -m integration
 ```
 
+Для локального стресс-теста без внешней сети:
+
+```powershell
+python -m pytest -q -m stress
+```
+
 ## ffmpeg
 
 Программа ищет ffmpeg в:
