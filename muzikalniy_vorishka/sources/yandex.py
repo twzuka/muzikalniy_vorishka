@@ -36,18 +36,33 @@ def load_token(settings: Settings) -> Optional[str]:
         Path.home() / ".muzikalniy_vorishka_token",
         Path.home() / ".ym_token",
     ):
-        if path.is_file():
-            text = path.read_text(encoding="utf-8").strip()
-            if text:
-                return text
+        try:
+            if path.is_file():
+                text = path.read_text(encoding="utf-8").strip()
+                if text:
+                    return text
+        except OSError:
+            continue
     return None
 
 
 def save_token(token: str, path: Path = YM_TOKEN_FILE) -> None:
+    token = token.strip()
+    if not token:
+        raise ValueError("Пустой токен Яндекс Музыки")
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(token.strip() + "\n", encoding="utf-8")
-    tmp.replace(path)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        with tmp.open("w", encoding="utf-8", newline="\n") as handle:
+            handle.write(token + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        tmp.replace(path)
+    finally:
+        try:
+            tmp.unlink()
+        except FileNotFoundError:
+            pass
     try:
         path.chmod(0o600)
     except OSError:
@@ -262,9 +277,17 @@ def download_track(track, settings: Settings, log: LogFn = _log_default) -> Opti
 
     br = _pick_bitrate(track, settings.bitrate, settings.codec)
     temp_path = path.with_suffix(path.suffix + ".part")
-    temp_path.unlink(missing_ok=True)
+
+    def download_once(codec: str, bitrate: int) -> None:
+        temp_path.unlink(missing_ok=True)
+        track.download(str(temp_path), codec=codec, bitrate_in_kbps=bitrate)
+
     try:
-        track.download(str(temp_path), codec=settings.codec, bitrate_in_kbps=br)
+        retry_call(
+            lambda: download_once(settings.codec, br),
+            attempts=3,
+            delay=1.0,
+        )
     except InvalidBitrateError:
         try:
             infos = track.get_download_info()
@@ -275,11 +298,13 @@ def download_track(track, settings: Settings, log: LogFn = _log_default) -> Opti
             ext = "mp3" if (best.codec or "mp3") == "mp3" else "m4a"
             path = path.with_suffix(f".{ext}")
             temp_path = path.with_suffix(path.suffix + ".part")
-            temp_path.unlink(missing_ok=True)
-            track.download(
-                str(temp_path),
-                codec=best.codec or "mp3",
-                bitrate_in_kbps=best.bitrate_in_kbps or 192,
+            retry_call(
+                lambda: download_once(
+                    best.codec or "mp3",
+                    best.bitrate_in_kbps or 192,
+                ),
+                attempts=3,
+                delay=1.0,
             )
             br = best.bitrate_in_kbps or 0
         except (YandexMusicError, OSError) as e:

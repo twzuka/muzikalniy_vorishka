@@ -98,10 +98,19 @@ python main.py
 Токен: `~/.muzikalniy_vorishka_token`  
 или переменные `MUZIKALNIY_VORISHKA_TOKEN` / `YANDEX_MUSIC_TOKEN`.
 
-### Прокси
+### Прокси и VPN
 
-**Настройки → Прокси**, например `socks5://127.0.0.1:10808`  
-или `MUZIKALNIY_VORISHKA_PROXY` / `YANDEX_MUSIC_PROXY`.
+Отдельного пункта прокси в интерфейсе нет. Если VPN или прокси требует
+явной настройки, задайте переменную окружения перед запуском:
+
+```powershell
+$env:MUZIKALNIY_VORISHKA_PROXY = "socks5://127.0.0.1:10808"
+.\run.bat
+```
+
+Также поддерживаются `YANDEX_MUSIC_PROXY`, `HTTP_PROXY`, `HTTPS_PROXY` и
+`ALL_PROXY` для внешних загрузчиков. При обычном VPN эти переменные лучше
+не задавать, чтобы не конфликтовать с маршрутизацией системы.
 
 ---
 

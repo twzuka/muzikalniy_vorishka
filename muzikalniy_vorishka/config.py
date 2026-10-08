@@ -18,6 +18,7 @@ APP_PROXY_ENV = "MUZIKALNIY_VORISHKA_PROXY"
 YM_TOKEN_FILE = Path.home() / ".muzikalniy_vorishka_token"
 APP_CONFIG_DIR = Path(os.environ.get("APPDATA", Path.home() / ".config")) / "muzikalniy_vorishka"
 APP_CONFIG_FILE = APP_CONFIG_DIR / "config.json"
+CONFIG_VERSION = 1
 # legacy location from older ymdown
 LEGACY_TOKEN_FILE = Path.home() / ".ym_token"
 
@@ -79,25 +80,32 @@ class Settings:
     def save(self) -> None:
         self.validate()
         APP_CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-        tmp = APP_CONFIG_FILE.with_suffix(".tmp")
-        tmp.write_text(
-            json.dumps(
-                {
-                    "output": str(self.output),
-                    "bitrate": self.bitrate,
-                    "codec": self.codec,
-                    "template": self.template,
-                    "proxy": self.proxy,
-                    "skip_existing": self.skip_existing,
-                    "debug": self.debug,
-                },
-                ensure_ascii=False,
-                indent=2,
-            )
-            + "\n",
-            encoding="utf-8",
+        data = {
+            "config_version": CONFIG_VERSION,
+            "output": str(self.output),
+            "bitrate": self.bitrate,
+            "codec": self.codec,
+            "template": self.template,
+            "proxy": self.proxy,
+            "skip_existing": self.skip_existing,
+            "debug": self.debug,
+        }
+        tmp = APP_CONFIG_FILE.with_name(
+            f".{APP_CONFIG_FILE.name}.{os.getpid()}.tmp"
         )
-        tmp.replace(APP_CONFIG_FILE)
+        try:
+            with tmp.open("w", encoding="utf-8", newline="\n") as handle:
+                handle.write(
+                    json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+                )
+                handle.flush()
+                os.fsync(handle.fileno())
+            tmp.replace(APP_CONFIG_FILE)
+        finally:
+            try:
+                tmp.unlink()
+            except FileNotFoundError:
+                pass
 
     def _load_persisted(self) -> None:
         if not APP_CONFIG_FILE.is_file():

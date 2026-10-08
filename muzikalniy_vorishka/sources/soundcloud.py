@@ -41,6 +41,7 @@ def _ydl_opts(settings: Settings, outtmpl: str) -> dict:
         "retries": 3,
         "fragment_retries": 3,
         "continuedl": True,
+        "socket_timeout": 30,
     }
     if ffmpeg_path:
         opts["ffmpeg_location"] = str(Path(ffmpeg_path).parent)
@@ -74,6 +75,7 @@ def extract_info(url: str, settings: Settings, flat: bool = False) -> dict:
         "skip_download": True,
         "retries": 3,
         "fragment_retries": 3,
+        "socket_timeout": 30,
     }
     if settings.proxy:
         opts["proxy"] = settings.proxy
@@ -96,6 +98,7 @@ def search(query: str, settings: Settings, limit: int = 10) -> list[dict]:
         "skip_download": True,
         "retries": 3,
         "fragment_retries": 3,
+        "socket_timeout": 30,
     }
     if settings.proxy:
         opts["proxy"] = settings.proxy
@@ -135,7 +138,12 @@ def _audio_files(folder: Path) -> set[Path]:
     if not folder.exists():
         return set()
     exts = {".mp3", ".m4a", ".opus", ".ogg", ".wav", ".flac", ".webm", ".aac"}
-    return {p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in exts}
+    try:
+        return {
+            p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in exts
+        }
+    except OSError:
+        return set()
 
 
 def download_url(
@@ -214,18 +222,22 @@ def download_url(
 
             if "entries" in (info or {}):
                 entries = [e for e in (info.get("entries") or []) if e]
-                ok = max(len(entries), len(new_files)) or len(new_files)
+                if not new_files and not (settings.skip_existing and after):
+                    log("[err] yt-dlp не создал аудиофайлы")
+                    return 0, max(len(entries), 1)
+                ok = max(len(new_files), len(entries) if settings.skip_existing else 0)
                 log(f"[ok] Скачано: {ok} → {out.resolve()}")
             else:
-                ok = 1 if (info or new_files) else 0
+                if not new_files and not (settings.skip_existing and after):
+                    log("[err] yt-dlp не создал аудиофайл")
+                    return 0, 1
+                ok = 1
                 if info:
                     title = info.get("title") or "track"
                     artist = info.get("uploader") or ""
                     log(f"[ok] {artist} — {title} → {out.resolve()}")
                 elif new_files:
                     log(f"[ok] файл(ы): {', '.join(p.name for p in new_files)}")
-                if ok == 0:
-                    fail = 1
     except Exception as e:
         after = _audio_files(out)
         new_files = after - before

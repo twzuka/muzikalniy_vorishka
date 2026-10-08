@@ -22,6 +22,7 @@ LogFn = Callable[[str], None]
 
 _ffmpeg_ready: Optional[bool] = None
 _AUDIO_EXTENSIONS = {".mp3", ".m4a", ".opus", ".ogg", ".wav", ".flac", ".aac", ".webm"}
+_PROCESS_TIMEOUT_SECONDS = 30 * 60
 
 
 def _log_default(msg: str) -> None:
@@ -94,11 +95,14 @@ def _local_ffmpeg_path() -> Optional[str]:
 
 
 def _audio_files(folder: Path) -> set[Path]:
-    return {
-        path
-        for path in folder.rglob("*")
-        if path.is_file() and path.suffix.lower() in _AUDIO_EXTENSIONS
-    }
+    try:
+        return {
+            path
+            for path in folder.rglob("*")
+            if path.is_file() and path.suffix.lower() in _AUDIO_EXTENSIONS
+        }
+    except OSError:
+        return set()
 
 
 def download(
@@ -168,7 +172,13 @@ def download(
     files_before = _audio_files(out)
     for attempt in range(1, 4):
         try:
-            proc = subprocess.run(cmd, cwd=str(out), env=env, check=False)
+            proc = subprocess.run(
+                cmd,
+                cwd=str(out),
+                env=env,
+                check=False,
+                timeout=_PROCESS_TIMEOUT_SECONDS,
+            )
             if proc.returncode == 0:
                 files_after = _audio_files(out)
                 new_files = files_after - files_before
@@ -184,6 +194,12 @@ def download(
                 log(f"[err] spotdl завершился с кодом {proc.returncode}")
         except FileNotFoundError:
             log("[err] spotdl не найден. Установите:  pip install spotdl")
+            return 1
+        except subprocess.TimeoutExpired:
+            log(
+                "[err] spotdl превысил лимит времени "
+                f"({_PROCESS_TIMEOUT_SECONDS // 60} мин)"
+            )
             return 1
         except (OSError, subprocess.SubprocessError) as e:
             if attempt == 3:
