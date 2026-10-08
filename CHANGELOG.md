@@ -2,11 +2,17 @@
 
 ## Unreleased
 
+## [0.1.2] — Cross-platform release packages
+
+- Linux x64 and macOS Intel/Apple Silicon portable CLI/GUI packages.
+- Release assets are published automatically together with Windows packages.
+
 ## [0.1.1] — Windows distribution
 
 - Windows Portable ZIP and Installer are published through GitHub Releases.
 - Release builds include CLI and GUI variants.
 - Release artifacts include SHA-256 checksums.
+- Linux x64 and macOS x64 portable CLI/GUI archives are published alongside Windows assets.
 
 ### Новые возможности
 

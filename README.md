@@ -1,6 +1,6 @@
 # muzikalniy_vorishka
 
-[![Release](https://img.shields.io/badge/release-v0.1.1-a855f7)](https://github.com/twzuka/muzikalniy_vorishka/releases/tag/v0.1.1)
+[![Release](https://img.shields.io/badge/release-v0.1.2-a855f7)](https://github.com/twzuka/muzikalniy_vorishka/releases/tag/v0.1.2)
 [![CI](https://github.com/twzuka/muzikalniy_vorishka/actions/workflows/ci.yml/badge.svg)](https://github.com/twzuka/muzikalniy_vorishka/actions/workflows/ci.yml)
 
 ## Русский
@@ -226,8 +226,9 @@ dist\muzikalniy_vorishka-portable.zip
 Скрипт не скачивает `ffmpeg` скрыто. Если бинарник не найден, установите его отдельно или используйте системную установку.
 
 Готовые Windows-файлы публикуются в разделе **Releases**. Для Linux и macOS
-GitHub предоставляет архив исходников; запуск выполняется через `install.sh` и
-`run.sh`.
+в разделе **Releases** публикуются готовые portable-архивы `.tar.gz`; Python для
+них не требуется. Архив исходников также доступен через GitHub, запуск из
+исходников выполняется через `install.sh` и `run.sh`.
 
 ### Внешние зависимости
 
@@ -495,8 +496,9 @@ To include an `ffmpeg` binary already available in `PATH`:
 The build script does not download `ffmpeg` silently. Install it separately or use a system-wide installation.
 
 Ready-to-use Windows files are published in **Releases**. For Linux and macOS,
-GitHub provides the source archives; run the project through `install.sh` and
-`run.sh`.
+ready-to-run portable `.tar.gz` archives are published in **Releases**, so Python
+is not required for those packages. GitHub also provides source archives; run
+from source through `install.sh` and `run.sh`.
 
 ### External dependencies
 
