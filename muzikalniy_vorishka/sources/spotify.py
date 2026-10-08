@@ -21,6 +21,7 @@ from muzikalniy_vorishka.config import Settings
 LogFn = Callable[[str], None]
 
 _ffmpeg_ready: Optional[bool] = None
+_AUDIO_EXTENSIONS = {".mp3", ".m4a", ".opus", ".ogg", ".wav", ".flac", ".aac", ".webm"}
 
 
 def _log_default(msg: str) -> None:
@@ -92,6 +93,14 @@ def _local_ffmpeg_path() -> Optional[str]:
     return which_ffmpeg()
 
 
+def _audio_files(folder: Path) -> set[Path]:
+    return {
+        path
+        for path in folder.rglob("*")
+        if path.is_file() and path.suffix.lower() in _AUDIO_EXTENSIONS
+    }
+
+
 def download(
     query: str,
     settings: Settings,
@@ -156,12 +165,18 @@ def download(
         env["HTTPS_PROXY"] = settings.proxy
         env["ALL_PROXY"] = settings.proxy
 
+    files_before = _audio_files(out)
     for attempt in range(1, 4):
         try:
             proc = subprocess.run(cmd, cwd=str(out), env=env, check=False)
             if proc.returncode == 0:
-                log(f"[ok] Готово → {out.resolve()}")
-                return 0
+                files_after = _audio_files(out)
+                new_files = files_after - files_before
+                if new_files or (settings.skip_existing and files_after):
+                    log(f"[ok] Готово → {out.resolve()}")
+                    return 0
+                log("[err] spotdl завершился без созданного аудиофайла")
+                return 1
             if attempt < 3:
                 log(f"[warn] spotdl завершился с кодом {proc.returncode}; повтор {attempt}/2")
                 time.sleep(2**attempt)
