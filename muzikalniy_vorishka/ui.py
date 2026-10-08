@@ -9,7 +9,7 @@ from typing import Optional
 
 from rich import box
 from rich.align import Align
-from rich.console import Console, Group
+from rich.console import Console
 from rich.panel import Panel
 from rich.prompt import Confirm, IntPrompt, Prompt
 from rich.rule import Rule
@@ -46,7 +46,6 @@ PURPLE_THEME = Theme(
 BANNER = r"""
                     ╔═══════════════════════════╗
                     ║   muzikalniy_vorishka     ║
-                    ║   ♪  music downloader  ♪  ║
                     ╚═══════════════════════════╝
 """
 
@@ -83,19 +82,9 @@ def clear_screen() -> None:
 
 def show_banner() -> None:
     art = Text(BANNER, style="accent")
-    subtitle = Text("Yandex Music  ·  Spotify  ·  SoundCloud", style="subtitle")
-    note = Text(
-        "для личного офлайн-прослушивания · соблюдайте авторские права",
-        style="muted",
-    )
-    body = Group(
-        Align.center(art),
-        Align.center(subtitle),
-        Align.center(note),
-    )
     console.print(
         Panel(
-            body,
+            Align.center(art),
             border_style="accent.dim",
             box=box.DOUBLE,
             padding=(0, 2),
@@ -489,7 +478,6 @@ def settings_menu(settings: Settings) -> None:
             f"[accent]Папка:[/]   {settings.output.resolve()}\n"
             f"[accent]Битрейт:[/] {settings.bitrate} kbps\n"
             f"[accent]Кодек:[/]   {settings.codec}\n"
-            f"[accent]Прокси:[/]  {settings.proxy or '—'}\n"
             f"[accent]Шаблон:[/]  {settings.template}",
             title="[title]Настройки[/]",
             border_style="accent.dim",
@@ -502,7 +490,6 @@ def settings_menu(settings: Settings) -> None:
             ("output", "Папка загрузок"),
             ("bitrate", "Битрейт"),
             ("codec", "Кодек (mp3 / aac)"),
-            ("proxy", "Прокси"),
             ("template", "Шаблон имени файла"),
             ("debug", "Режим диагностики"),
         ],
@@ -528,9 +515,6 @@ def settings_menu(settings: Settings) -> None:
             settings.codec = "aac" if c == "m4a" else c
         else:
             log("[warn] Поддерживаются только mp3, aac, m4a и opus")
-    elif action == "proxy":
-        p = ask("Прокси (пусто = сбросить)", settings.proxy or "")
-        settings.proxy = p or None
     elif action == "template":
         settings.template = ask(
             "Шаблон ({artist} {title} {album} {track} {id})",
