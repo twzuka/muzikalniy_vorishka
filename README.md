@@ -1,6 +1,6 @@
 # muzikalniy_vorishka
 
-[![Release](https://img.shields.io/badge/release-v0.1.0-a855f7)](https://github.com/twzuka/muzikalniy_vorishka/releases/tag/v0.1.0)
+[![Release](https://img.shields.io/badge/release-v0.1.1-a855f7)](https://github.com/twzuka/muzikalniy_vorishka/releases/tag/v0.1.1)
 [![CI](https://github.com/twzuka/muzikalniy_vorishka/actions/workflows/ci.yml/badge.svg)](https://github.com/twzuka/muzikalniy_vorishka/actions/workflows/ci.yml)
 
 ## Русский
@@ -199,7 +199,7 @@ python -m pytest -q -m integration
 
 ### Сборка Windows-пакетов
 
-Для сборки нужен Python и зависимости из `requirements-build.txt`:
+Для локальной сборки нужен Python и зависимости проекта:
 
 ```powershell
 .\packaging\build_windows.ps1 -SkipInstaller
@@ -224,6 +224,10 @@ dist\muzikalniy_vorishka-portable.zip
 ```
 
 Скрипт не скачивает `ffmpeg` скрыто. Если бинарник не найден, установите его отдельно или используйте системную установку.
+
+Готовые Windows-файлы публикуются в разделе **Releases**. Для Linux и macOS
+GitHub предоставляет архив исходников; запуск выполняется через `install.sh` и
+`run.sh`.
 
 ### Внешние зависимости
 
@@ -464,7 +468,7 @@ Integration checks require network access and a valid Yandex Music token. Extern
 
 ### Building Windows packages
 
-The build requires Python and the dependencies in `requirements-build.txt`:
+The local build requires Python and the project dependencies:
 
 ```powershell
 .\packaging\build_windows.ps1 -SkipInstaller
@@ -489,6 +493,10 @@ To include an `ffmpeg` binary already available in `PATH`:
 ```
 
 The build script does not download `ffmpeg` silently. Install it separately or use a system-wide installation.
+
+Ready-to-use Windows files are published in **Releases**. For Linux and macOS,
+GitHub provides the source archives; run the project through `install.sh` and
+`run.sh`.
 
 ### External dependencies
 

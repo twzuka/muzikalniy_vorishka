@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## [0.1.1] — Windows distribution
+
+- Windows Portable ZIP and Installer are published through GitHub Releases.
+- Release builds include CLI and GUI variants.
+- Release artifacts include SHA-256 checksums.
+
 ### Новые возможности
 
 - Windows Installer и portable ZIP-сборка через PyInstaller
