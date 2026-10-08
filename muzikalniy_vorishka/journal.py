@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import sqlite3
-import csv
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -113,43 +112,6 @@ class DownloadJournal:
                 """
                 SELECT source, item_key, label, target, status, attempts, error
                 FROM downloads ORDER BY updated_at DESC LIMIT ?
-                """,
-                (limit,),
-            ).fetchall()
-        return [JournalEntry(*row) for row in rows]
-
-    def export_csv(self, destination: Path, limit: int = 10000) -> Path:
-        """Export a bounded diagnostic/report view without exposing tokens."""
-        entries = self.list_entries(limit)
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        with destination.open("w", encoding="utf-8", newline="") as handle:
-            writer = csv.writer(handle)
-            writer.writerow(
-                ["source", "item_key", "label", "target", "status", "attempts", "error"]
-            )
-            writer.writerows(
-                [
-                    [
-                        entry.source,
-                        entry.item_key,
-                        entry.label,
-                        entry.target,
-                        entry.status,
-                        entry.attempts,
-                        entry.error or "",
-                    ]
-                    for entry in entries
-                ]
-            )
-        return destination
-
-    def failed_entries(self, limit: int = 1000) -> list[JournalEntry]:
-        with self._connect() as db:
-            rows = db.execute(
-                """
-                SELECT source, item_key, label, target, status, attempts, error
-                FROM downloads WHERE status = 'failed'
-                ORDER BY updated_at DESC LIMIT ?
                 """,
                 (limit,),
             ).fetchall()
