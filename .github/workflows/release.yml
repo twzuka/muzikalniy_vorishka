@@ -82,3 +82,52 @@ jobs:
             "dist/SHA256SUMS-${TAG}.txt" \
             --title "muzikalniy_vorishka ${TAG}" \
             --generate-notes
+
+  unix:
+    needs: windows
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            platform: linux
+            architecture: x64
+          - runner: macos-13
+            platform: macos
+            architecture: x64
+          - runner: macos-14
+            platform: macos
+            architecture: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Build Unix packages
+        shell: bash
+        run: |
+          chmod +x packaging/build_unix.sh
+          packaging/build_unix.sh "${{ matrix.platform }}" "${{ matrix.architecture }}" "${{ github.ref_name }}"
+
+      - name: Verify CLI package
+        shell: bash
+        run: |
+          test -x dist/muzikalniy_vorishka/muzikalniy_vorishka
+          ./dist/run_portable.sh </dev/null || test $? -eq 1
+
+      - name: Upload Unix release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          ARCHIVE="dist/muzikalniy_vorishka-${TAG}-${{ matrix.platform }}-${{ matrix.architecture }}.tar.gz"
+          sha256sum "$ARCHIVE" > "dist/SHA256SUMS-${{ matrix.platform }}-${{ matrix.architecture }}.txt" 2>/dev/null || \
+            shasum -a 256 "$ARCHIVE" > "dist/SHA256SUMS-${{ matrix.platform }}-${{ matrix.architecture }}.txt"
+          gh release upload "$TAG" "$ARCHIVE" "dist/SHA256SUMS-${{ matrix.platform }}-${{ matrix.architecture }}.txt" --clobber
