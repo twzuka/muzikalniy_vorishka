@@ -9,7 +9,7 @@ from typing import Optional
 
 from rich import box
 from rich.align import Align
-from rich.console import Console, Group
+from rich.console import Console
 from rich.panel import Panel
 from rich.prompt import Confirm, IntPrompt, Prompt
 from rich.rule import Rule
@@ -44,10 +44,9 @@ PURPLE_THEME = Theme(
 )
 
 BANNER = r"""
-                 ╔═══════════════════════════════╗
-                 ║     МУЗЫКАЛЬНЫЙ ВОРИШКА       ║
-                 ║      ♪  забираем звук  ♪      ║
-                 ╚═══════════════════════════════╝
+                    ╔═══════════════════════════╗
+                    ║   muzikalniy_vorishka     ║
+                    ╚═══════════════════════════╝
 """
 
 console = Console(theme=PURPLE_THEME)
@@ -83,17 +82,9 @@ def clear_screen() -> None:
 
 def show_banner() -> None:
     art = Text(BANNER, style="accent")
-    subtitle = Text(
-        "Яндекс Музыка  ·  Spotify  ·  SoundCloud  ·  без лишнего шума",
-        style="subtitle",
-    )
-    body = Group(
-        Align.center(art),
-        Align.center(subtitle),
-    )
     console.print(
         Panel(
-            body,
+            Align.center(art),
             border_style="accent.dim",
             box=box.DOUBLE,
             padding=(0, 2),
