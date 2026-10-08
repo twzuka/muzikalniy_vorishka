@@ -9,6 +9,8 @@ Set-Location $Root
 
 python -m pip install -r requirements-build.txt
 if ($LASTEXITCODE -ne 0) { throw "Build dependencies could not be installed." }
+python -m pip install -r requirements.txt
+if ($LASTEXITCODE -ne 0) { throw "Runtime dependencies could not be installed." }
 
 Remove-Item -Recurse -Force build, dist -ErrorAction SilentlyContinue
 
@@ -46,7 +48,8 @@ Compress-Archive -Path dist\muzikalniy_vorishka, dist\muzikalniy_vorishka-gui,
 if (-not $SkipInstaller) {
     $iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
     if ($iscc) {
-        & $iscc.Source packaging\muzikalniy_vorishka.iss
+        $version = (python -c "from muzikalniy_vorishka import __version__; print(__version__)").Trim()
+        & $iscc.Source "/DAppVersion=$version" packaging\muzikalniy_vorishka.iss
         if ($LASTEXITCODE -ne 0) { throw "Installer build failed." }
     } else {
         Write-Warning "ISCC.exe not found. Portable build is ready; install Inno Setup to build the installer."
