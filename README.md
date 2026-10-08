@@ -1,6 +1,6 @@
 # muzikalniy_vorishka
 
-[![Release](https://img.shields.io/badge/release-v0.1.0-a855f7)](https://github.com/twzuka/muzikalniy_vorishka/releases/tag/v0.1.0)
+[![Release](https://img.shields.io/badge/release-v0.2.0-a855f7)](https://github.com/twzuka/muzikalniy_vorishka/releases/tag/v0.2.0)
 [![CI](https://github.com/twzuka/muzikalniy_vorishka/actions/workflows/ci.yml/badge.svg)](https://github.com/twzuka/muzikalniy_vorishka/actions/workflows/ci.yml)
 
 ## Русский
@@ -51,6 +51,9 @@
    ```
 
 Portable-версия хранит загрузки, журнал и настройки в папке `data` рядом с приложением. Установленная версия использует `%LOCALAPPDATA%\muzikalniy_vorishka`.
+
+Поддерживаемая платформа для готовых Windows-пакетов: Windows 10/11 x64.
+ARM64 и старые версии Windows не входят в гарантированный набор проверки.
 
 ### Запуск из исходников
 
@@ -130,6 +133,13 @@ python main.py --gui
 python main.py --debug
 ```
 
+Проверка версии и справка:
+
+```powershell
+python main.py --version
+python main.py --help
+```
+
 Если необязательный внешний инструмент не установлен, соответствующий раздел сообщит об этом, а остальные источники продолжат работать.
 
 ### Яндекс Музыка
@@ -138,8 +148,8 @@ python main.py --debug
 
 Поддерживаемые источники токена:
 
-- `~/.muzikalniy_vorishka_token`;
-- `~/.ym_token`;
+- `config/yandex_music.token` inside the application data directory;
+- legacy `~/.muzikalniy_vorishka_token` and `~/.ym_token`;
 - `MUZIKALNIY_VORISHKA_TOKEN`;
 - `YANDEX_MUSIC_TOKEN`.
 
@@ -197,6 +207,11 @@ python -m pytest -q -m integration
 
 Они требуют сети, а для Яндекс Музыки — действующего токена. Внешние сервисы могут изменять API, ограничивать запросы или работать нестабильно; поэтому интеграционные проверки не запускаются в CI по умолчанию.
 
+Для обращения в поддержку используйте пункт **Настройки → Создать диагностический отчёт**.
+Отчёт не содержит токенов и proxy-значений. Журнал можно экспортировать через
+**Настройки → Экспортировать журнал в CSV**. Не прикладывайте к issue весь каталог
+данных приложения.
+
 ### Сборка Windows-пакетов
 
 Для сборки нужен Python и зависимости из `requirements-build.txt`:
@@ -216,6 +231,11 @@ dist\muzikalniy_vorishka-portable.zip
 ```powershell
 .\packaging\build_windows.ps1
 ```
+
+Release workflow запускается автоматически для тега `vMAJOR.MINOR.PATCH`. Он
+проверяет код, собирает Windows Installer и portable ZIP, создаёт SHA-256
+checksums и публикует артефакты в GitHub Release. Для локальной воспроизводимости
+используется `requirements-lock.txt`.
 
 Чтобы включить найденный в `PATH` `ffmpeg` в пакет:
 
@@ -238,6 +258,10 @@ dist\muzikalniy_vorishka-portable.zip
 | `PySocks` | SOCKS-прокси |
 | `ffmpeg` | конвертация и обработка аудио |
 
+Лицензия проекта — MIT. Условия сторонних пакетов перечислены в
+`THIRD_PARTY_NOTICES.md`. Лицензия не даёт права на скачивание контента, если
+это запрещено законом или условиями соответствующего сервиса.
+
 ### Структура проекта
 
 ```text
@@ -251,6 +275,10 @@ dist\muzikalniy_vorishka-portable.zip
 ├── packaging/
 ├── requirements.txt
 ├── requirements-dev.txt
+├── requirements-lock.txt
+├── LICENSE
+├── SECURITY.md
+├── CONTRIBUTING.md
 ├── tests/
 └── muzikalniy_vorishka/
     ├── ui.py
@@ -316,6 +344,9 @@ The recommended option is to download the Windows Installer or portable ZIP from
    ```
 
 The portable build stores downloads, the journal, and settings in the `data` directory next to the application. The installed build uses `%LOCALAPPDATA%\muzikalniy_vorishka`.
+
+The supported target for prebuilt Windows packages is Windows 10/11 x64.
+ARM64 and older Windows versions are outside the guaranteed test matrix.
 
 ### Run from source
 
@@ -395,6 +426,13 @@ Debug mode:
 python main.py --debug
 ```
 
+Version and help:
+
+```powershell
+python main.py --version
+python main.py --help
+```
+
 If an optional external tool is not installed, the corresponding source reports a clear error while the other sources remain available.
 
 ### Yandex Music
@@ -403,8 +441,8 @@ Use **Log in (OAuth)** in the application menu. The token is stored in the user 
 
 Supported token sources:
 
-- `~/.muzikalniy_vorishka_token`;
-- `~/.ym_token`;
+- `config/yandex_music.token` inside the application data directory;
+- legacy `~/.muzikalniy_vorishka_token` and `~/.ym_token`;
 - `MUZIKALNIY_VORISHKA_TOKEN`;
 - `YANDEX_MUSIC_TOKEN`.
 
@@ -462,6 +500,11 @@ python -m pytest -q -m integration
 
 Integration checks require network access and a valid Yandex Music token. External services may change their APIs, rate-limit requests, or become temporarily unavailable; therefore integration checks are not enabled in CI by default.
 
+For support requests, use **Settings → Create diagnostic report**. The report
+excludes tokens and proxy values. The journal can be exported through
+**Settings → Export journal to CSV**. Do not attach the complete application
+data directory to an issue.
+
 ### Building Windows packages
 
 The build requires Python and the dependencies in `requirements-build.txt`:
@@ -490,6 +533,11 @@ To include an `ffmpeg` binary already available in `PATH`:
 
 The build script does not download `ffmpeg` silently. Install it separately or use a system-wide installation.
 
+The release workflow runs automatically for `vMAJOR.MINOR.PATCH` tags. It
+checks the code, builds the Windows Installer and portable ZIP, creates SHA-256
+checksums, and publishes the artifacts to a GitHub Release. The reproducible
+runtime dependency set is recorded in `requirements-lock.txt`.
+
 ### External dependencies
 
 | Component | Purpose |
@@ -502,6 +550,10 @@ The build script does not download `ffmpeg` silently. Install it separately or u
 | `requests` | HTTP requests and diagnostics |
 | `PySocks` | SOCKS proxy support |
 | `ffmpeg` | Audio conversion and processing |
+
+The project is distributed under the MIT License. Third-party package notices
+are documented in `THIRD_PARTY_NOTICES.md`. The license does not grant a right
+to download content where that is prohibited by law or a service's terms.
 
 ### Project structure
 
@@ -516,6 +568,10 @@ The build script does not download `ffmpeg` silently. Install it separately or u
 ├── packaging/
 ├── requirements.txt
 ├── requirements-dev.txt
+├── requirements-lock.txt
+├── LICENSE
+├── SECURITY.md
+├── CONTRIBUTING.md
 ├── tests/
 └── muzikalniy_vorishka/
     ├── ui.py

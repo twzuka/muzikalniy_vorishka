@@ -21,6 +21,8 @@ from muzikalniy_vorishka.common import check_ffmpeg, open_folder
 from muzikalniy_vorishka.config import Settings
 from muzikalniy_vorishka.journal import DownloadJournal
 from muzikalniy_vorishka.network import diagnose
+from muzikalniy_vorishka.paths import data_root
+from muzikalniy_vorishka.release import diagnostic_report, is_update_available, latest_release
 from muzikalniy_vorishka.sources import soundcloud as sc
 from muzikalniy_vorishka.sources import spotify as sp
 from muzikalniy_vorishka.sources import yandex as ym
@@ -76,6 +78,9 @@ def log(msg: str) -> None:
 
 
 def report_error(settings: Settings, error: Exception) -> None:
+    from muzikalniy_vorishka.common import logger
+
+    logger.exception("Unhandled application error", exc_info=error)
     log(f"[err] {error}")
     if settings.debug:
         console.print_exception(show_locals=False)
@@ -532,6 +537,9 @@ def settings_menu(settings: Settings) -> None:
             ("network", "Проверить сеть и VPN"),
             ("versions", "Версии инструментов"),
             ("journal", "Журнал загрузок"),
+            ("journal_export", "Экспортировать журнал в CSV"),
+            ("report", "Создать диагностический отчёт"),
+            ("update", "Проверить обновления"),
         ],
         back_label="Назад",
     )
@@ -594,6 +602,28 @@ def settings_menu(settings: Settings) -> None:
                     str(entry.attempts),
                 )
             console.print(table)
+        pause()
+        return
+    elif action == "journal_export":
+        destination = data_root() / "config" / "downloads-report.csv"
+        DownloadJournal(settings.journal_path()).export_csv(destination)
+        log(f"[ok] Журнал экспортирован: {destination}")
+        pause()
+        return
+    elif action == "report":
+        destination = data_root() / "config" / "diagnostic-report.json"
+        diagnostic_report(data_root(), destination)
+        log(f"[ok] Отчёт создан: {destination}")
+        pause()
+        return
+    elif action == "update":
+        release = latest_release()
+        if not release:
+            log("[warn] Не удалось проверить обновления: нет доступа к GitHub")
+        elif is_update_available(release[0]):
+            log(f"[ok] Доступна версия {release[0]}: {release[1]}")
+        else:
+            log("[ok] Установлена последняя версия")
         pause()
         return
     try:

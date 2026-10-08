@@ -8,6 +8,8 @@ import subprocess
 import sys
 import os
 import time
+import logging
+import logging.handlers
 from pathlib import Path
 from typing import Optional
 
@@ -20,6 +22,50 @@ WINDOWS_RESERVED_NAMES = {
     *(f"COM{i}" for i in range(1, 10)),
     *(f"LPT{i}" for i in range(1, 10)),
 }
+
+logger = logging.getLogger("muzikalniy_vorishka")
+
+
+def configure_logging(log_path: Path, *, debug: bool = False) -> None:
+    """Configure a small rotating file log without exposing credentials."""
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    logger.setLevel(logging.DEBUG if debug else logging.INFO)
+    for handler in list(logger.handlers):
+        logger.removeHandler(handler)
+        handler.close()
+    handler = logging.handlers.RotatingFileHandler(
+        log_path, maxBytes=1_000_000, backupCount=3, encoding="utf-8"
+    )
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    logger.addHandler(handler)
+
+
+def check_disk_space(path: Path, required_bytes: int = 0) -> tuple[bool, int]:
+    """Return whether the destination has enough free space."""
+    try:
+        free = shutil.disk_usage(path).free
+    except OSError:
+        return False, 0
+    return free >= max(0, required_bytes), free
+
+
+def validate_output_path(path: Path) -> None:
+    """Validate that a destination is writable and not excessively deep."""
+    if len(str(path.resolve())) > 240:
+        raise ValueError("Путь к папке загрузок слишком длинный для Windows")
+    path.mkdir(parents=True, exist_ok=True)
+    try:
+        if shutil.disk_usage(path).free < 1024 * 1024:
+            raise ValueError("На диске почти не осталось свободного места")
+    except OSError as exc:
+        raise ValueError(f"Не удалось проверить свободное место: {path}") from exc
+    probe = path / f".write-test-{os.getpid()}"
+    try:
+        probe.write_bytes(b"")
+    except OSError as exc:
+        raise ValueError(f"Нет доступа к папке загрузок: {path}") from exc
+    finally:
+        probe.unlink(missing_ok=True)
 
 
 def sanitize_filename(name: str, max_len: int = 180) -> str:

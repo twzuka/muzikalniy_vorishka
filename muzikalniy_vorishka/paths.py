@@ -25,6 +25,15 @@ def data_root() -> Path:
     return PROJECT_ROOT
 
 
+def app_config_dir() -> Path:
+    """Return the writable application-data directory for the current mode."""
+    return data_root() / "config"
+
+
+def log_path() -> Path:
+    return app_config_dir() / "app.log"
+
+
 def default_downloads() -> Path:
     return data_root() / "downloads"
 
