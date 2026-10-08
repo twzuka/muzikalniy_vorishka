@@ -71,6 +71,12 @@ def log(msg: str) -> None:
         console.print(f"  {msg}")
 
 
+def report_error(settings: Settings, error: Exception) -> None:
+    log(f"[err] {error}")
+    if settings.debug:
+        console.print_exception(show_locals=False)
+
+
 def clear_screen() -> None:
     console.clear()
 
@@ -346,7 +352,7 @@ def yandex_menu(settings: Settings) -> None:
                         log(f"[ok] Готово: {ok} ок, {fail} ошибок")
 
         except Exception as e:
-            log(f"[err] {e}")
+            report_error(settings, e)
 
         pause()
 
@@ -396,7 +402,7 @@ def spotify_menu(settings: Settings) -> None:
                     continue
                 sp.download(query, settings, log)
         except Exception as e:
-            log(f"[err] {e}")
+            report_error(settings, e)
 
         pause()
 
@@ -439,7 +445,7 @@ def soundcloud_menu(settings: Settings) -> None:
                     desc = sc.describe_url(url, settings)
                     log(f"[..] {desc}")
                 except Exception as e:
-                    log(f"[warn] превью: {e}")
+                    report_error(settings, e)
                 if Confirm.ask("[prompt]Скачать?[/]", default=True, console=console):
                     sc.download_url(url, settings, log)
 
@@ -470,7 +476,7 @@ def soundcloud_menu(settings: Settings) -> None:
                     sc.download_url(url, settings, log)
 
         except Exception as e:
-            log(f"[err] {e}")
+            report_error(settings, e)
 
         pause()
 
@@ -498,6 +504,7 @@ def settings_menu(settings: Settings) -> None:
             ("codec", "Кодек (mp3 / aac)"),
             ("proxy", "Прокси"),
             ("template", "Шаблон имени файла"),
+            ("debug", "Режим диагностики"),
         ],
         back_label="Назад",
     )
@@ -513,11 +520,14 @@ def settings_menu(settings: Settings) -> None:
                 p = (project_root() / p).resolve()
             settings.output = p
     elif action == "bitrate":
-        settings.bitrate = ask_int("Битрейт (64/128/192/320)", settings.bitrate, 32)
+        settings.bitrate = ask_int("Битрейт (32–320)", settings.bitrate, 32)
+        settings.bitrate = min(settings.bitrate, 320)
     elif action == "codec":
         c = ask("Кодек: mp3 или aac", settings.codec).lower()
         if c in ("mp3", "aac", "m4a", "opus"):
             settings.codec = "aac" if c == "m4a" else c
+        else:
+            log("[warn] Поддерживаются только mp3, aac, m4a и opus")
     elif action == "proxy":
         p = ask("Прокси (пусто = сбросить)", settings.proxy or "")
         settings.proxy = p or None
@@ -526,13 +536,27 @@ def settings_menu(settings: Settings) -> None:
             "Шаблон ({artist} {title} {album} {track} {id})",
             settings.template,
         )
-    log("[ok] Сохранено (на время сессии)")
+    elif action == "debug":
+        settings.debug = not settings.debug
+        log(f"[..] Диагностика: {'включена' if settings.debug else 'выключена'}")
+    try:
+        settings.output = settings.resolved_output()
+        settings.save()
+        log("[ok] Настройки сохранены")
+    except ValueError as e:
+        log(f"[err] Настройки не сохранены: {e}")
+    except OSError as e:
+        log(f"[err] Не удалось сохранить настройки: {e}")
     pause()
 
 
 def run_app(settings: Optional[Settings] = None) -> int:
     settings = settings or Settings()
-    settings.resolve()
+    try:
+        settings.resolve()
+    except ValueError as e:
+        console.print(f"[err]Некорректные настройки: {e}[/]")
+        return 1
 
     if hasattr(sys.stdout, "reconfigure"):
         try:

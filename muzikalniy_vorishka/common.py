@@ -4,16 +4,29 @@ from __future__ import annotations
 
 import re
 import shutil
+import subprocess
+import time
 from pathlib import Path
 from typing import Optional
 
 INVALID_FS_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+WINDOWS_RESERVED_NAMES = {
+    "CON",
+    "PRN",
+    "AUX",
+    "NUL",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
+}
 
 
 def sanitize_filename(name: str, max_len: int = 180) -> str:
     name = INVALID_FS_CHARS.sub("_", name)
     name = name.strip(" .")
-    return (name or "unknown")[:max_len]
+    name = (name or "unknown")[:max_len]
+    if name.upper() in WINDOWS_RESERVED_NAMES:
+        name = f"_{name}"
+    return name
 
 
 def format_duration(seconds: Optional[float]) -> str:
@@ -83,4 +96,31 @@ def which_ffmpeg() -> Optional[str]:
 
 
 def check_ffmpeg() -> bool:
-    return which_ffmpeg() is not None
+    path = which_ffmpeg()
+    if not path:
+        return False
+    try:
+        result = subprocess.run(
+            [path, "-version"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=5,
+            check=False,
+        )
+        return result.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def retry_call(fn, *, attempts: int = 3, delay: float = 1.0, factor: float = 2.0):
+    """Run a transient operation with bounded exponential backoff."""
+    last_error = None
+    for attempt in range(attempts):
+        try:
+            return fn()
+        except Exception as exc:
+            last_error = exc
+            if attempt == attempts - 1:
+                raise
+            time.sleep(delay * (factor**attempt))
+    raise last_error  # pragma: no cover

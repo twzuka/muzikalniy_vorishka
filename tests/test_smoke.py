@@ -6,6 +6,8 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -39,6 +41,7 @@ def test_menu() -> None:
         ui.pause()  # must not raise
 
 
+@pytest.mark.live
 def test_yandex_live() -> None:
     from muzikalniy_vorishka.config import Settings
     from muzikalniy_vorishka.sources import yandex as ym
@@ -46,7 +49,7 @@ def test_yandex_live() -> None:
     s = Settings()
     s.resolve()
     if not ym.load_token(s):
-        print("SKIP yandex_live: no token")
+        pytest.skip("no Yandex Music token")
         return
     client = ym.create_client(s, lambda _m: None)
     track = ym.get_track(client, "330765")
@@ -71,6 +74,8 @@ def main() -> int:
         try:
             fn()
             print(f"OK  {name}")
+        except pytest.skip.Exception as e:
+            print(f"SKIP {name}: {e}")
         except Exception as e:
             failed += 1
             print(f"FAIL {name}: {e}")

@@ -6,6 +6,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -155,23 +156,26 @@ def download(
         env["HTTPS_PROXY"] = settings.proxy
         env["ALL_PROXY"] = settings.proxy
 
-    try:
-        proc = subprocess.run(
-            cmd,
-            cwd=str(Path.cwd()),
-            env=env,
-        )
-        if proc.returncode == 0:
-            log(f"[ok] Готово → {out.resolve()}")
-        else:
-            log(f"[err] spotdl завершился с кодом {proc.returncode}")
-        return proc.returncode
-    except FileNotFoundError:
-        log("[err] spotdl не найден. Установите:  pip install spotdl")
-        return 1
-    except Exception as e:
-        log(f"[err] {e}")
-        return 1
+    for attempt in range(1, 4):
+        try:
+            proc = subprocess.run(cmd, cwd=str(out), env=env, check=False)
+            if proc.returncode == 0:
+                log(f"[ok] Готово → {out.resolve()}")
+                return 0
+            if attempt < 3:
+                log(f"[warn] spotdl завершился с кодом {proc.returncode}; повтор {attempt}/2")
+                time.sleep(2**attempt)
+            else:
+                log(f"[err] spotdl завершился с кодом {proc.returncode}")
+        except FileNotFoundError:
+            log("[err] spotdl не найден. Установите:  pip install spotdl")
+            return 1
+        except (OSError, subprocess.SubprocessError) as e:
+            if attempt == 3:
+                log(f"[err] {e}")
+                return 1
+            time.sleep(2**attempt)
+    return 1
 
 
 def is_spotify_url(text: str) -> bool:

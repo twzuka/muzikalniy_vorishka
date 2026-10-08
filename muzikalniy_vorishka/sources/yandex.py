@@ -12,6 +12,7 @@ import requests
 from muzikalniy_vorishka.common import (
     ensure_dir,
     format_duration_ms,
+    retry_call,
     sanitize_filename,
 )
 from muzikalniy_vorishka.config import Settings, YM_TOKEN_FILE
@@ -43,7 +44,10 @@ def load_token(settings: Settings) -> Optional[str]:
 
 
 def save_token(token: str, path: Path = YM_TOKEN_FILE) -> None:
-    path.write_text(token.strip() + "\n", encoding="utf-8")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(token.strip() + "\n", encoding="utf-8")
+    tmp.replace(path)
     try:
         path.chmod(0o600)
     except OSError:
@@ -60,12 +64,26 @@ def create_client(settings: Settings, log: LogFn = _log_default):
 
         request = Request(proxy_url=settings.proxy)
 
-    if token:
+    def init_client():
         client = (
-            Client(token, request=request).init()
+            Client(token, request=request)
+            if token and request
+            else Client(token)
+            if token
+            else Client(request=request)
             if request
-            else Client(token).init()
+            else Client()
         )
+        return client.init()
+
+    try:
+        client = retry_call(init_client, attempts=3)
+    except Exception as exc:
+        proxy_hint = " Проверьте прокси/VPN в настройках." if settings.proxy else ""
+        raise RuntimeError(
+            f"Не удалось подключиться к Яндекс Музыке.{proxy_hint} Причина: {exc}"
+        ) from exc
+    if token:
         if client.me and client.me.account:
             name = (
                 client.me.account.display_name
@@ -76,7 +94,7 @@ def create_client(settings: Settings, log: LogFn = _log_default):
         return client
 
     log("[warn] Нет токена — только превью ~30 сек. Сделайте «Войти в аккаунт».")
-    return Client(request=request).init() if request else Client().init()
+    return client
 
 
 def login(settings: Settings, log: LogFn = _log_default) -> str:
@@ -148,7 +166,7 @@ def _cover_url(track) -> Optional[str]:
     return f"https://{cover.replace('%%', 'orig')}"
 
 
-def _embed_cover(path: Path, track, codec: str, album_title: str) -> None:
+def _embed_cover(path: Path, track, codec: str, album_title: str, settings: Settings, log: LogFn) -> None:
     try:
         from mutagen.id3 import APIC, ID3, ID3NoHeaderError, TALB, TIT2, TPE1
         from mutagen.mp4 import MP4, MP4Cover
@@ -159,10 +177,20 @@ def _embed_cover(path: Path, track, codec: str, album_title: str) -> None:
     if not url or not path.exists():
         return
     try:
-        image = requests.get(url, timeout=15)
+        proxies = None
+        if settings.proxy:
+            proxies = {
+                "http": settings.proxy,
+                "https": settings.proxy,
+            }
+        image = retry_call(
+            lambda: requests.get(url, timeout=15, proxies=proxies),
+            attempts=3,
+        )
         image.raise_for_status()
         image_bytes = image.content
-    except requests.RequestException:
+    except requests.RequestException as exc:
+        log(f"[warn] не удалось загрузить обложку: {exc}")
         return
 
     try:
@@ -185,7 +213,8 @@ def _embed_cover(path: Path, track, codec: str, album_title: str) -> None:
             audio["\xa9alb"] = [album_title]
             audio["covr"] = [MP4Cover(image_bytes, imageformat=MP4Cover.FORMAT_JPEG)]
             audio.save()
-    except Exception:
+    except (OSError, ValueError, TypeError) as exc:
+        log(f"[warn] не удалось записать метаданные: {exc}")
         return
 
 
@@ -227,10 +256,15 @@ def download_track(track, settings: Settings, log: LogFn = _log_default) -> Opti
     if settings.skip_existing and path.exists() and path.stat().st_size > 0:
         log(f"[skip] {path.name}")
         return path
+    if path.exists() and path.stat().st_size > 0:
+        stem = f"{path.stem} [{track.id}]"
+        path = path.with_name(f"{stem}{path.suffix}")
 
     br = _pick_bitrate(track, settings.bitrate, settings.codec)
+    temp_path = path.with_suffix(path.suffix + ".part")
+    temp_path.unlink(missing_ok=True)
     try:
-        track.download(str(path), codec=settings.codec, bitrate_in_kbps=br)
+        track.download(str(temp_path), codec=settings.codec, bitrate_in_kbps=br)
     except InvalidBitrateError:
         try:
             infos = track.get_download_info()
@@ -240,21 +274,30 @@ def download_track(track, settings: Settings, log: LogFn = _log_default) -> Opti
             best = max(infos, key=lambda i: i.bitrate_in_kbps or 0)
             ext = "mp3" if (best.codec or "mp3") == "mp3" else "m4a"
             path = path.with_suffix(f".{ext}")
+            temp_path = path.with_suffix(path.suffix + ".part")
+            temp_path.unlink(missing_ok=True)
             track.download(
-                str(path),
+                str(temp_path),
                 codec=best.codec or "mp3",
                 bitrate_in_kbps=best.bitrate_in_kbps or 192,
             )
             br = best.bitrate_in_kbps or 0
-        except YandexMusicError as e:
+        except (YandexMusicError, OSError) as e:
+            temp_path.unlink(missing_ok=True)
             log(f"[err] {label}: {e}")
             return None
-    except YandexMusicError as e:
+    except (YandexMusicError, OSError) as e:
+        temp_path.unlink(missing_ok=True)
         log(f"[err] {label}: {e}")
         return None
 
+    if not temp_path.is_file() or temp_path.stat().st_size == 0:
+        temp_path.unlink(missing_ok=True)
+        log(f"[err] загрузка не создала корректный файл: {label}")
+        return None
+    temp_path.replace(path)
     album_title = track.albums[0].title if track.albums else "Unknown Album"
-    _embed_cover(path, track, settings.codec, album_title)
+    _embed_cover(path, track, settings.codec, album_title, settings, log)
     size_kb = path.stat().st_size // 1024 if path.exists() else 0
     log(
         f"[ok] {label}  [{format_duration_ms(track.duration_ms)}, "
@@ -265,6 +308,7 @@ def download_track(track, settings: Settings, log: LogFn = _log_default) -> Opti
 
 def download_many(tracks, settings: Settings, log: LogFn = _log_default) -> tuple[int, int]:
     ok = fail = 0
+    failed_labels: list[str] = []
     total = len(tracks)
     for i, t in enumerate(tracks, 1):
         log(f"[{i}/{total}]")
@@ -272,6 +316,11 @@ def download_many(tracks, settings: Settings, log: LogFn = _log_default) -> tupl
             ok += 1
         else:
             fail += 1
+            failed_labels.append(_label(t))
+    if failed_labels:
+        log(f"[warn] Не удалось скачать: {', '.join(failed_labels[:5])}")
+        if len(failed_labels) > 5:
+            log(f"[warn] И ещё ошибок: {len(failed_labels) - 5}")
     return ok, fail
 
 
