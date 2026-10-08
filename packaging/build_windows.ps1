@@ -9,10 +9,6 @@ Set-Location $Root
 
 python -m pip install -r requirements-build.txt
 if ($LASTEXITCODE -ne 0) { throw "Build dependencies could not be installed." }
-if (Test-Path requirements-lock.txt) {
-    python -m pip install -r requirements-lock.txt
-    if ($LASTEXITCODE -ne 0) { throw "Runtime dependencies could not be installed." }
-}
 
 Remove-Item -Recurse -Force build, dist -ErrorAction SilentlyContinue
 
@@ -41,26 +37,16 @@ if ($IncludeFfmpeg) {
 }
 
 Copy-Item README.md dist\README.md
-Copy-Item LICENSE dist\LICENSE
-Copy-Item THIRD_PARTY_NOTICES.md dist\THIRD_PARTY_NOTICES.md
 Copy-Item run_portable.bat dist\run_portable.bat
 Copy-Item run_portable_gui.bat dist\run_portable_gui.bat
 Compress-Archive -Path dist\muzikalniy_vorishka, dist\muzikalniy_vorishka-gui,
-    dist\README.md, dist\LICENSE, dist\THIRD_PARTY_NOTICES.md,
-    dist\run_portable.bat, dist\run_portable_gui.bat `
+    dist\README.md, dist\run_portable.bat, dist\run_portable_gui.bat `
     -DestinationPath dist\muzikalniy_vorishka-portable.zip -Force
 
 if (-not $SkipInstaller) {
     $iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
-    if (-not $iscc) {
-        $localIscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
-        if (Test-Path $localIscc) {
-            $iscc = Get-Item $localIscc
-        }
-    }
     if ($iscc) {
-        $version = (python -c "from muzikalniy_vorishka import __version__; print(__version__)").Trim()
-        & $iscc.FullName "/DAppVersion=$version" packaging\muzikalniy_vorishka.iss
+        & $iscc.Source packaging\muzikalniy_vorishka.iss
         if ($LASTEXITCODE -ne 0) { throw "Installer build failed." }
     } else {
         Write-Warning "ISCC.exe not found. Portable build is ready; install Inno Setup to build the installer."

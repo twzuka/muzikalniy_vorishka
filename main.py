@@ -97,20 +97,6 @@ def ensure_deps() -> bool:
 
 
 def main() -> int:
-    if "--version" in sys.argv[1:]:
-        from muzikalniy_vorishka import __version__
-
-        print(__version__)
-        return 0
-    if "--help" in sys.argv[1:] or "-h" in sys.argv[1:]:
-        print(
-            "muzikalniy_vorishka\n\n"
-            "Usage: python main.py [--gui] [--debug] [--version]\n"
-            "  --gui       launch the desktop interface\n"
-            "  --debug     enable diagnostic logging\n"
-            "  --version   print the application version"
-        )
-        return 0
     if "--debug" in sys.argv[1:]:
         os.environ["MUZIKALNIY_VORISHKA_DEBUG"] = "1"
     if not ensure_deps():
@@ -118,31 +104,17 @@ def main() -> int:
     if "--gui" in sys.argv[1:]:
         from muzikalniy_vorishka.config import Settings
         from muzikalniy_vorishka.gui import run_gui
-        from muzikalniy_vorishka.common import configure_logging
-        from muzikalniy_vorishka.paths import log_path
 
         settings = Settings()
         try:
             settings.resolve()
-            configure_logging(log_path(), debug=settings.debug)
         except ValueError as exc:
             print(f"[error] Некорректные настройки: {exc}")
             return 1
         return run_gui(settings)
     from muzikalniy_vorishka.ui import run_app
-    from muzikalniy_vorishka.common import configure_logging
-    from muzikalniy_vorishka.paths import log_path
-    from muzikalniy_vorishka.config import Settings
 
-    # Resolve once here so diagnostics are available to both UI modes.
-    settings = Settings()
-    try:
-        settings.resolve()
-        configure_logging(log_path(), debug=settings.debug)
-    except ValueError as exc:
-        print(f"[error] Некорректные настройки: {exc}")
-        return 1
-    return run_app(settings)
+    return run_app()
 
 
 if __name__ == "__main__":

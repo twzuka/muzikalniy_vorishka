@@ -6,7 +6,6 @@ import os
 import re
 from pathlib import Path
 from typing import Callable, Optional
-from threading import Event
 
 import requests
 
@@ -332,14 +331,7 @@ def download_track(track, settings: Settings, log: LogFn = _log_default) -> Opti
     return path
 
 
-def download_many(
-    tracks,
-    settings: Settings,
-    log: LogFn = _log_default,
-    *,
-    cancel_event: Event | None = None,
-    progress: Callable[[int, int], None] | None = None,
-) -> tuple[int, int]:
+def download_many(tracks, settings: Settings, log: LogFn = _log_default) -> tuple[int, int]:
     from muzikalniy_vorishka.journal import DownloadJournal
 
     ok = fail = 0
@@ -347,12 +339,7 @@ def download_many(
     total = len(tracks)
     journal = DownloadJournal(settings.journal_path())
     for i, t in enumerate(tracks, 1):
-        if cancel_event and cancel_event.is_set():
-            log("[warn] Операция отменена пользователем")
-            break
         log(f"[{i}/{total}]")
-        if progress:
-            progress(i - 1, total)
         output_dir = settings.resolved_output()
         expected = _filepath(t, output_dir, settings.codec, settings.template)
         key = f"{output_dir}::{getattr(t, 'id', i)}"
@@ -373,8 +360,6 @@ def download_many(
         else:
             fail += 1
             failed_labels.append(label)
-    if progress:
-        progress(ok + fail, total)
     if failed_labels:
         log(f"[warn] Не удалось скачать: {', '.join(failed_labels[:5])}")
         if len(failed_labels) > 5:
