@@ -43,13 +43,15 @@ PURPLE_THEME = Theme(
     }
 )
 
-BANNER = r"""
-                    ╔═══════════════════════════╗
-                    ║   muzikalniy_vorishka     ║
-                    ╚═══════════════════════════╝
-"""
-
 console = Console(theme=PURPLE_THEME)
+_BANNER_TITLE = "muzikalniy_vorishka"
+_BANNER_WIDTH = len(_BANNER_TITLE) + 6
+
+
+def _banner_text(width: int) -> Text:
+    """Return a title that never wraps when the terminal is resized."""
+    overflow = "ellipsis" if width >= _BANNER_WIDTH + 4 else "crop"
+    return Text(_BANNER_TITLE, style="accent", no_wrap=True, overflow=overflow)
 
 
 def log(msg: str) -> None:
@@ -81,13 +83,14 @@ def clear_screen() -> None:
 
 
 def show_banner() -> None:
-    art = Text(BANNER, style="accent")
+    art = Align.center(_banner_text(console.width))
     console.print(
         Panel(
-            Align.center(art),
+            art,
             border_style="accent.dim",
             box=box.DOUBLE,
             padding=(0, 2),
+            expand=False,
         )
     )
     console.print()
@@ -108,10 +111,10 @@ def menu(
         show_header=False,
         box=box.SIMPLE,
         padding=(0, 2),
-        expand=False,
+        expand=True,
     )
-    table.add_column("n", style="num", width=4, justify="right")
-    table.add_column("item", style="menu")
+    table.add_column("n", style="num", width=3, justify="right", no_wrap=True)
+    table.add_column("item", style="menu", overflow="fold")
 
     keys: list[Optional[str]] = []
     for i, (key, label) in enumerate(options, 1):
@@ -129,6 +132,7 @@ def menu(
             border_style="accent.dim",
             box=box.ROUNDED,
             padding=(0, 1),
+            expand=True,
         )
     )
 
@@ -206,8 +210,16 @@ def status_bar(settings: Settings) -> None:
         f"[accent]YM:[/] {'[ok]токен[/]' if token_ok else '[warn]нет токена[/]'}",
         f"[accent]ffmpeg:[/] {'[ok]ok[/]' if ffmpeg_ok else '[err]нет[/]'}",
     ]
+    columns = 3 if console.width >= 110 else 2 if console.width >= 72 else 1
+    status = Table.grid(expand=True, padding=(0, 1))
+    for index in range(columns):
+        status.add_column(ratio=1, overflow="ellipsis")
+    for start in range(0, len(parts), columns):
+        row = parts[start : start + columns]
+        row.extend([""] * (columns - len(row)))
+        status.add_row(*row)
     console.print(Rule(style="accent.dim"))
-    console.print("  " + "  ·  ".join(parts))
+    console.print(status)
     console.print(Rule(style="accent.dim"))
     console.print()
 
@@ -259,6 +271,7 @@ def yandex_menu(settings: Settings) -> None:
                             f"[muted]{info['album']} · {info['duration']} · id={info['id']}[/]",
                             border_style="accent.dim",
                             title="[title]Трек[/]",
+                            expand=True,
                         )
                     )
                     if Confirm.ask("[prompt]Скачать?[/]", default=True, console=console):
@@ -357,6 +370,7 @@ def spotify_menu(settings: Settings) -> None:
                 "[muted]Нужны: pip install spotdl · ffmpeg в PATH[/]",
                 border_style="accent.dim",
                 box=box.ROUNDED,
+                expand=True,
             )
         )
         console.print()
@@ -407,6 +421,7 @@ def soundcloud_menu(settings: Settings) -> None:
                 "[muted]Нужны: pip install yt-dlp · ffmpeg для mp3[/]",
                 border_style="accent.dim",
                 box=box.ROUNDED,
+                expand=True,
             )
         )
         console.print()
@@ -481,6 +496,7 @@ def settings_menu(settings: Settings) -> None:
             f"[accent]Шаблон:[/]  {settings.template}",
             title="[title]Настройки[/]",
             border_style="accent.dim",
+            expand=True,
         )
     )
     console.print()
