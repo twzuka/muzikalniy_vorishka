@@ -12,6 +12,7 @@ muzikalniy_vorishka — загрузчик треков
 from __future__ import annotations
 
 import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -24,11 +25,7 @@ MIN_PY = (3, 10)
 
 # (import_name, pip_name)
 REQUIRED = [
-    ("yandex_music", "yandex-music"),
-    ("yt_dlp", "yt-dlp"),
-    ("spotdl", "spotdl"),
     ("rich", "rich"),
-    ("mutagen", "mutagen"),
     ("requests", "requests"),
 ]
 
@@ -69,7 +66,7 @@ def ensure_deps() -> bool:
         print(f"\nВручную:\n  python install_deps.py\n  или: python -m pip install -r \"{req}\"")
         return False
 
-    # install_deps.py temporarily disables SOCKS/system proxy (Windows VPN fix)
+    # install_deps.py only changes the child process environment (Windows VPN fix)
     helper = ROOT / "install_deps.py"
     if helper.is_file():
         code = subprocess.call(
@@ -98,6 +95,8 @@ def ensure_deps() -> bool:
 
 
 def main() -> int:
+    if "--debug" in sys.argv[1:]:
+        os.environ["MUZIKALNIY_VORISHKA_DEBUG"] = "1"
     if not ensure_deps():
         return 1
     from muzikalniy_vorishka.ui import run_app

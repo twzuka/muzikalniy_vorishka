@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Install requirements.txt with system/env proxy temporarily disabled.
+Install requirements.txt with process-level proxy variables temporarily disabled.
 
 Fixes: OSError: Missing dependencies for SOCKS support
 when Windows has a SOCKS proxy (VPN) but PySocks is not installed yet.
@@ -97,9 +97,9 @@ def pip_install(
 
     py = python or sys.executable
     env_saved = _clear_proxy_env()
-    win_old = _win_proxy_disable()
-    if win_old:
-        print("[i] Windows proxy temporarily off for pip (will restore)")
+    # Do not modify the user's system proxy. Clearing proxy variables for this
+    # process is enough to bootstrap PySocks safely in most VPN setups.
+    win_old = None
 
     cmd = [py, "-m", "pip", *args]
     print("→", " ".join(cmd))
