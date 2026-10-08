@@ -25,7 +25,9 @@ def _ydl_opts(settings: Settings, outtmpl: str) -> dict:
 
     ffmpeg_path = which_ffmpeg()
     has_ffmpeg = bool(ffmpeg_path)
-    codec = settings.codec if settings.codec in ("mp3", "m4a", "opus") else "mp3"
+    codec = "m4a" if settings.codec == "aac" else settings.codec
+    if codec not in ("mp3", "m4a", "opus"):
+        codec = "mp3"
 
     opts: dict = {
         "format": "bestaudio/best",
@@ -36,6 +38,9 @@ def _ydl_opts(settings: Settings, outtmpl: str) -> dict:
         "ignoreerrors": False,
         "writethumbnail": False,
         "nopart": False,
+        "retries": 3,
+        "fragment_retries": 3,
+        "continuedl": True,
     }
     if ffmpeg_path:
         opts["ffmpeg_location"] = str(Path(ffmpeg_path).parent)
@@ -44,7 +49,7 @@ def _ydl_opts(settings: Settings, outtmpl: str) -> dict:
         opts["postprocessors"] = [
             {
                 "key": "FFmpegExtractAudio",
-                "preferredcodec": "m4a" if codec == "aac" else codec,
+                "preferredcodec": codec,
                 "preferredquality": str(min(settings.bitrate, 320)),
             },
             {"key": "FFmpegMetadata"},
@@ -67,6 +72,8 @@ def extract_info(url: str, settings: Settings, flat: bool = False) -> dict:
         "no_warnings": True,
         "extract_flat": "in_playlist" if flat else False,
         "skip_download": True,
+        "retries": 3,
+        "fragment_retries": 3,
     }
     if settings.proxy:
         opts["proxy"] = settings.proxy
@@ -87,6 +94,8 @@ def search(query: str, settings: Settings, limit: int = 10) -> list[dict]:
         "no_warnings": True,
         "extract_flat": True,
         "skip_download": True,
+        "retries": 3,
+        "fragment_retries": 3,
     }
     if settings.proxy:
         opts["proxy"] = settings.proxy
