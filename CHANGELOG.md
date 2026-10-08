@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## [0.1.4] — Complete platform packages
+
+- Windows, Linux x64, and macOS Apple Silicon release archives.
+- Stable release workflow without the unavailable Intel macOS runner.
+
 ## [0.1.3] — Release packaging
 
 - Linux x64 and macOS Apple Silicon portable CLI/GUI archives.
