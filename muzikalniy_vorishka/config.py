@@ -8,17 +8,18 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlparse
 
-from muzikalniy_vorishka.paths import default_downloads
+from muzikalniy_vorishka.paths import app_config_dir, default_downloads
+from muzikalniy_vorishka.common import validate_output_path
 
 YM_TOKEN_ENV = "YANDEX_MUSIC_TOKEN"
 YM_PROXY_ENV = "YANDEX_MUSIC_PROXY"
 # also accept app-specific env names
 APP_TOKEN_ENV = "MUZIKALNIY_VORISHKA_TOKEN"
 APP_PROXY_ENV = "MUZIKALNIY_VORISHKA_PROXY"
-YM_TOKEN_FILE = Path.home() / ".muzikalniy_vorishka_token"
-APP_CONFIG_DIR = Path(os.environ.get("APPDATA", Path.home() / ".config")) / "muzikalniy_vorishka"
+YM_TOKEN_FILE = app_config_dir() / "yandex_music.token"
+APP_CONFIG_DIR = app_config_dir()
 APP_CONFIG_FILE = APP_CONFIG_DIR / "config.json"
-CONFIG_VERSION = 1
+CONFIG_VERSION = 2
 # legacy location from older ymdown
 LEGACY_TOKEN_FILE = Path.home() / ".ym_token"
 
@@ -60,10 +61,7 @@ class Settings:
         self.debug = self.debug or os.environ.get("MUZIKALNIY_VORISHKA_DEBUG") == "1"
         self.output = self.resolved_output()
         self.validate()
-        try:
-            self.output.mkdir(parents=True, exist_ok=True)
-        except OSError as exc:
-            raise ValueError(f"Нет доступа к папке загрузок: {self.output}") from exc
+        validate_output_path(self.output)
 
     def validate(self) -> None:
         if self.bitrate < 32 or self.bitrate > 320:
@@ -114,6 +112,9 @@ class Settings:
             data = json.loads(APP_CONFIG_FILE.read_text(encoding="utf-8"))
             if not isinstance(data, dict):
                 return
+            version = data.get("config_version", 1)
+            if not isinstance(version, int) or version < 1:
+                return
             if isinstance(data.get("output"), str):
                 self.output = Path(data["output"])
             if isinstance(data.get("bitrate"), int):
@@ -128,6 +129,8 @@ class Settings:
                 self.skip_existing = data["skip_existing"]
             if isinstance(data.get("debug"), bool):
                 self.debug = data["debug"]
+            if version < CONFIG_VERSION:
+                self.save()
         except (OSError, ValueError, TypeError):
             # A corrupt config must not prevent the app from starting.
             return

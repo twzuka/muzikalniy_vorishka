@@ -1,5 +1,7 @@
 #define AppName "muzikalniy_vorishka"
-#define AppVersion "0.1.0"
+#ifndef AppVersion
+  #define AppVersion "0.2.0"
+#endif
 #define AppPublisher "twzuka"
 #define AppExeName "muzikalniy_vorishka-gui.exe"
 

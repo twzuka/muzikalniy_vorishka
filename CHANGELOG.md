@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## [0.2.0] — Release preparation
+
+- reproducible release workflow for Windows Installer and portable ZIP
+- SHA-256 checksums and release manifest
+- application version and `--version`/`--help` commands
+- rotating diagnostic logs and redacted support reports
+- update check against GitHub Releases
+- disk/path/writeability validation and portable config isolation
+- license, third-party notices, security policy, contribution guide, and issue forms
+
 ### Новые возможности
 
 - Windows Installer и portable ZIP-сборка через PyInstaller
