@@ -7,6 +7,7 @@ import pytest
 from muzikalniy_vorishka.common import check_ffmpeg, sanitize_filename
 from muzikalniy_vorishka.config import Settings
 from muzikalniy_vorishka.sources.soundcloud import _ydl_opts
+from muzikalniy_vorishka.sources import spotify
 from muzikalniy_vorishka.sources.yandex import download_track
 from muzikalniy_vorishka.sources.yandex import parse_playlist_ref
 
@@ -89,3 +90,44 @@ def test_yandex_download_uses_atomic_part_file(tmp_path: Path) -> None:
     assert result is not None
     assert result.exists()
     assert not list(tmp_path.glob("*.part"))
+
+
+def test_spotify_does_not_report_success_without_audio_file(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(spotify, "spotdl_available", lambda: True)
+    monkeypatch.setattr(spotify, "ensure_ffmpeg", lambda _log: True)
+    monkeypatch.setattr(spotify, "_local_ffmpeg_path", lambda: None)
+    monkeypatch.setattr(
+        spotify.subprocess,
+        "run",
+        lambda *_args, **_kwargs: type("Result", (), {"returncode": 0})(),
+    )
+    messages: list[str] = []
+
+    result = spotify.download(
+        "oblivion grimes",
+        Settings(output=tmp_path),
+        messages.append,
+    )
+
+    assert result == 1
+    assert any("без созданного аудиофайла" in message for message in messages)
+
+
+def test_spotify_reports_success_when_audio_file_is_created(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(spotify, "spotdl_available", lambda: True)
+    monkeypatch.setattr(spotify, "ensure_ffmpeg", lambda _log: True)
+    monkeypatch.setattr(spotify, "_local_ffmpeg_path", lambda: None)
+
+    def fake_run(*_args, **_kwargs):
+        (tmp_path / "track.mp3").write_bytes(b"audio")
+        return type("Result", (), {"returncode": 0})()
+
+    monkeypatch.setattr(spotify.subprocess, "run", fake_run)
+
+    assert spotify.download("query", Settings(output=tmp_path), lambda _message: None) == 0
