@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## [0.1.3] — Release packaging
+
+- Linux x64 and macOS Apple Silicon portable CLI/GUI archives.
+- Removed the unavailable Intel macOS runner from automated publishing.
+
 ## [0.1.2] — Cross-platform release packages
 
 - Linux x64 and macOS Intel/Apple Silicon portable CLI/GUI packages.

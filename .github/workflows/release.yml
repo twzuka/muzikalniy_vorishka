@@ -92,9 +92,6 @@ jobs:
           - runner: ubuntu-latest
             platform: linux
             architecture: x64
-          - runner: macos-13
-            platform: macos
-            architecture: x64
           - runner: macos-14
             platform: macos
             architecture: arm64
