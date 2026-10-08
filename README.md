@@ -34,6 +34,27 @@ cd muzikalniy_vorishka
 
 ### Windows
 
+Для обычного использования рекомендуется готовый Windows Installer или portable-архив
+из раздела Releases. Python для них не нужен. Установщик запускает оконную версию, а
+в меню Пуск также добавляет CLI.
+
+Если скачан portable-архив:
+
+```powershell
+.\run_portable_gui.bat
+```
+
+Терминальная версия:
+
+```powershell
+.\run_portable.bat
+```
+
+Portable-режим хранит настройки, журнал и загрузки в папке `data` рядом с архивом.
+Установленная версия хранит их в `%LOCALAPPDATA%\muzikalniy_vorishka`.
+
+Для разработчиков или запуска из исходников:
+
 1. Установите [Python 3.10+](https://www.python.org/downloads/)  
    (галочка **Add python.exe to PATH**)
 2. (Рекомендуется) [ffmpeg](https://ffmpeg.org/download.html) или:
@@ -83,6 +104,28 @@ python main.py
 При первом запуске `main.py` сам предложит установить недостающие пакеты из `requirements.txt`.
 Для запуска без Spotify достаточно базовых пакетов: если `spotdl` или `yt-dlp` не установлены,
 соответствующий раздел покажет понятное сообщение, а остальные источники продолжат работать.
+
+### Сборка Windows-пакетов
+
+На Windows с установленным Python выполните:
+
+```powershell
+.\packaging\build_windows.ps1 -SkipInstaller
+```
+
+Команда создаст `dist\muzikalniy_vorishka-portable.zip`. Для создания Installer
+установите Inno Setup, добавьте `ISCC.exe` в `PATH` и запустите:
+
+```powershell
+.\packaging\build_windows.ps1
+```
+
+`ffmpeg` не скачивается скрыто. Если он уже есть в `PATH`, его можно включить в
+пакет явно:
+
+```powershell
+.\packaging\build_windows.ps1 -IncludeFfmpeg
+```
 
 ---
 

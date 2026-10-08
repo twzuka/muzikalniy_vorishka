@@ -47,6 +47,8 @@ def ensure_deps() -> bool:
             "Скачайте: https://www.python.org/downloads/"
         )
         return False
+    if getattr(sys, "frozen", False):
+        return True
 
     miss = _missing()
     if not miss:

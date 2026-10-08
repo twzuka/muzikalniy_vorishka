@@ -4,6 +4,9 @@
 
 ### Новые возможности
 
+- Windows Installer и portable ZIP-сборка через PyInstaller
+- отдельные CLI- и GUI-исполняемые файлы для Windows
+- portable-режим с локальной папкой `data`
 - SQLite-журнал загрузок с автоматическим возобновлением массовых загрузок
 - диагностика DNS/HTTP для Яндекс Музыки, Spotify, SoundCloud и YouTube
 - просмотр версий Python, ffmpeg, spotdl и yt-dlp из меню настроек
