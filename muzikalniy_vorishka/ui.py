@@ -17,11 +17,14 @@ from rich.table import Table
 from rich.text import Text
 from rich.theme import Theme
 
-from muzikalniy_vorishka.common import check_ffmpeg
+from muzikalniy_vorishka.common import check_ffmpeg, open_folder
 from muzikalniy_vorishka.config import Settings
+from muzikalniy_vorishka.journal import DownloadJournal
+from muzikalniy_vorishka.network import diagnose
 from muzikalniy_vorishka.sources import soundcloud as sc
 from muzikalniy_vorishka.sources import spotify as sp
 from muzikalniy_vorishka.sources import yandex as ym
+from muzikalniy_vorishka.tools import versions
 
 # ── Purple palette ──────────────────────────────────────────────────────────
 # violet / purple accents on dark base
@@ -76,6 +79,15 @@ def report_error(settings: Settings, error: Exception) -> None:
     log(f"[err] {error}")
     if settings.debug:
         console.print_exception(show_locals=False)
+
+
+def offer_open_folder(path: Path, *, success: bool = True) -> None:
+    if not success:
+        return
+    if open_folder(path):
+        log(f"[ok] Папка открыта: {path.resolve()}")
+    else:
+        log(f"[warn] Не удалось открыть папку автоматически: {path.resolve()}")
 
 
 def clear_screen() -> None:
@@ -275,7 +287,8 @@ def yandex_menu(settings: Settings) -> None:
                         )
                     )
                     if Confirm.ask("[prompt]Скачать?[/]", default=True, console=console):
-                        ym.download_track(track, settings, log)
+                        result = ym.download_track(track, settings, log)
+                        offer_open_folder(result.parent if result else settings.output, success=bool(result))
 
             elif action == "search":
                 query = ask("Поиск")
@@ -295,7 +308,8 @@ def yandex_menu(settings: Settings) -> None:
                 if pick is None:
                     continue
                 track = found[int(pick)]
-                ym.download_track(track, settings, log)
+                result = ym.download_track(track, settings, log)
+                offer_open_folder(result.parent if result else settings.output, success=bool(result))
 
             elif action == "album":
                 target = ask("Ссылка или ID альбома")
@@ -307,6 +321,7 @@ def yandex_menu(settings: Settings) -> None:
                     sub = replace(settings, output=settings.output / folder)
                     ok, fail = ym.download_many(tracks, sub, log)
                     log(f"[ok] Готово: {ok} ок, {fail} ошибок")
+                    offer_open_folder(sub.output, success=ok > 0)
 
             elif action == "playlist":
                 console.print(
@@ -336,6 +351,7 @@ def yandex_menu(settings: Settings) -> None:
                     sub = replace(settings, output=settings.output / folder)
                     ok, fail = ym.download_many(tracks, sub, log)
                     log(f"[ok] Готово: {ok} ок, {fail} ошибок")
+                    offer_open_folder(sub.output, success=ok > 0)
 
             elif action == "likes":
                 if not ym.load_token(settings):
@@ -352,6 +368,7 @@ def yandex_menu(settings: Settings) -> None:
                         sub = replace(settings, output=settings.output / "likes")
                         ok, fail = ym.download_many(tracks, sub, log)
                         log(f"[ok] Готово: {ok} ок, {fail} ошибок")
+                        offer_open_folder(sub.output, success=ok > 0)
 
         except Exception as e:
             report_error(settings, e)
@@ -398,12 +415,14 @@ def spotify_menu(settings: Settings) -> None:
                     continue
                 if not sp.is_spotify_url(url):
                     log("[warn] Похоже, это не Spotify-ссылка — всё равно попробуем")
-                sp.download(url, settings, log)
+                result = sp.download(url, settings, log)
+                offer_open_folder(settings.output, success=result == 0)
             elif action == "search":
                 query = ask("Название трека / исполнитель")
                 if not query:
                     continue
-                sp.download(query, settings, log)
+                result = sp.download(query, settings, log)
+                offer_open_folder(settings.output, success=result == 0)
         except Exception as e:
             report_error(settings, e)
 
@@ -451,7 +470,8 @@ def soundcloud_menu(settings: Settings) -> None:
                 except Exception as e:
                     report_error(settings, e)
                 if Confirm.ask("[prompt]Скачать?[/]", default=True, console=console):
-                    sc.download_url(url, settings, log)
+                    ok, fail = sc.download_url(url, settings, log)
+                    offer_open_folder(settings.output, success=ok > 0 and fail == 0)
 
             elif action == "search":
                 query = ask("Поиск на SoundCloud")
@@ -477,7 +497,8 @@ def soundcloud_menu(settings: Settings) -> None:
                     log("[err] Нет URL у результата")
                 else:
                     log(f"[..] {item['label']}")
-                    sc.download_url(url, settings, log)
+                    ok, fail = sc.download_url(url, settings, log)
+                    offer_open_folder(settings.output, success=ok > 0 and fail == 0)
 
         except Exception as e:
             report_error(settings, e)
@@ -508,6 +529,9 @@ def settings_menu(settings: Settings) -> None:
             ("codec", "Кодек (mp3 / aac)"),
             ("template", "Шаблон имени файла"),
             ("debug", "Режим диагностики"),
+            ("network", "Проверить сеть и VPN"),
+            ("versions", "Версии инструментов"),
+            ("journal", "Журнал загрузок"),
         ],
         back_label="Назад",
     )
@@ -539,6 +563,39 @@ def settings_menu(settings: Settings) -> None:
     elif action == "debug":
         settings.debug = not settings.debug
         log(f"[..] Диагностика: {'включена' if settings.debug else 'выключена'}")
+    elif action == "network":
+        console.print("[..] Проверка DNS и доступа к сервисам…")
+        for result in diagnose(proxy=settings.proxy):
+            level = "[ok]" if result.ok else "[err]"
+            log(f"{level} {result.name}: {result.detail}")
+        pause()
+        return
+    elif action == "versions":
+        for name, value in versions().items():
+            console.print(f"[accent]{name}:[/] {value}")
+        pause()
+        return
+    elif action == "journal":
+        entries = DownloadJournal(settings.journal_path()).list_entries(20)
+        if not entries:
+            console.print("[muted]Журнал пока пуст[/]")
+        else:
+            table = Table(show_header=True, expand=True, box=box.SIMPLE)
+            table.add_column("Источник", style="accent")
+            table.add_column("Название", overflow="ellipsis")
+            table.add_column("Статус")
+            table.add_column("Попытки", justify="right")
+            for entry in entries:
+                style = "ok" if entry.status == "completed" else "warn"
+                table.add_row(
+                    entry.source,
+                    entry.label,
+                    f"[{style}]{entry.status}[/]",
+                    str(entry.attempts),
+                )
+            console.print(table)
+        pause()
+        return
     try:
         settings.output = settings.resolved_output()
         settings.save()

@@ -8,6 +8,7 @@ import pytest
 
 from muzikalniy_vorishka.common import check_ffmpeg, sanitize_filename
 from muzikalniy_vorishka.config import Settings
+from muzikalniy_vorishka.journal import DownloadJournal
 from muzikalniy_vorishka.sources.soundcloud import _ydl_opts
 from muzikalniy_vorishka.sources import soundcloud
 from muzikalniy_vorishka.sources import spotify
@@ -48,6 +49,16 @@ def test_settings_validation() -> None:
         Settings(bitrate=321).validate()
     with pytest.raises(ValueError):
         Settings(proxy="not-a-proxy").validate()
+
+
+def test_download_journal_resumes_completed_items(tmp_path: Path) -> None:
+    journal = DownloadJournal(tmp_path / "downloads.sqlite3")
+    target = tmp_path / "track.mp3"
+    assert journal.begin("yandex", "1", "Artist - Track", target)
+    target.write_bytes(b"audio")
+    journal.finish("yandex", "1", success=True)
+    assert not journal.begin("yandex", "1", "Artist - Track", target)
+    assert journal.list_entries()[0].status == "completed"
 
 
 def test_ffmpeg_check_is_boolean() -> None:

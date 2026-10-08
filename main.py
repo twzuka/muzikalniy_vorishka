@@ -99,6 +99,17 @@ def main() -> int:
         os.environ["MUZIKALNIY_VORISHKA_DEBUG"] = "1"
     if not ensure_deps():
         return 1
+    if "--gui" in sys.argv[1:]:
+        from muzikalniy_vorishka.config import Settings
+        from muzikalniy_vorishka.gui import run_gui
+
+        settings = Settings()
+        try:
+            settings.resolve()
+        except ValueError as exc:
+            print(f"[error] Некорректные настройки: {exc}")
+            return 1
+        return run_gui(settings)
     from muzikalniy_vorishka.ui import run_app
 
     return run_app()
