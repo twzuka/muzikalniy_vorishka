@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
+import sys
+import os
 import time
 from pathlib import Path
 from typing import Optional
@@ -49,6 +51,21 @@ def format_duration_ms(ms: Optional[int]) -> str:
 def ensure_dir(path: Path) -> Path:
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+def open_folder(path: Path) -> bool:
+    """Open a folder in the native file manager without affecting downloads."""
+    try:
+        path = path.resolve()
+        if sys.platform == "win32":
+            os.startfile(str(path))
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", str(path)])
+        else:
+            subprocess.Popen(["xdg-open", str(path)])
+        return True
+    except (OSError, subprocess.SubprocessError):
+        return False
 
 
 def which_ffmpeg() -> Optional[str]:

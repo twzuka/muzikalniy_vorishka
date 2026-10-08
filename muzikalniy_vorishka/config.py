@@ -140,3 +140,7 @@ class Settings:
         if not p.is_absolute():
             p = project_root() / p
         return p.resolve()
+
+    def journal_path(self) -> Path:
+        """Return the persistent journal location without creating it."""
+        return APP_CONFIG_DIR / "downloads.sqlite3"

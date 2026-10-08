@@ -332,16 +332,34 @@ def download_track(track, settings: Settings, log: LogFn = _log_default) -> Opti
 
 
 def download_many(tracks, settings: Settings, log: LogFn = _log_default) -> tuple[int, int]:
+    from muzikalniy_vorishka.journal import DownloadJournal
+
     ok = fail = 0
     failed_labels: list[str] = []
     total = len(tracks)
+    journal = DownloadJournal(settings.journal_path())
     for i, t in enumerate(tracks, 1):
         log(f"[{i}/{total}]")
-        if download_track(t, settings, log):
+        output_dir = settings.resolved_output()
+        expected = _filepath(t, output_dir, settings.codec, settings.template)
+        key = f"{output_dir}::{getattr(t, 'id', i)}"
+        label = _label(t)
+        if not journal.begin("yandex", key, label, expected):
+            log(f"[skip] журнал: {label}")
+            ok += 1
+            continue
+        result = download_track(t, settings, log)
+        journal.finish(
+            "yandex",
+            key,
+            success=bool(result),
+            error=None if result else "download failed",
+        )
+        if result:
             ok += 1
         else:
             fail += 1
-            failed_labels.append(_label(t))
+            failed_labels.append(label)
     if failed_labels:
         log(f"[warn] Не удалось скачать: {', '.join(failed_labels[:5])}")
         if len(failed_labels) > 5:
