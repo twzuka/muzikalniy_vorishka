@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import sys
 from pathlib import Path
 
 # .../muzikalniy_vorishka/muzikalniy_vorishka/paths.py → project root is parent
@@ -13,8 +15,18 @@ def project_root() -> Path:
     return PROJECT_ROOT
 
 
+def data_root() -> Path:
+    configured = os.environ.get("MUZIKALNIY_VORISHKA_DATA_DIR")
+    if configured:
+        return Path(configured).expanduser().resolve()
+    if getattr(sys, "frozen", False):
+        base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local"))
+        return base / "muzikalniy_vorishka"
+    return PROJECT_ROOT
+
+
 def default_downloads() -> Path:
-    return PROJECT_ROOT / "downloads"
+    return data_root() / "downloads"
 
 
 def requirements_file() -> Path:

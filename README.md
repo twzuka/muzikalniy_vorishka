@@ -1,226 +1,532 @@
 # muzikalniy_vorishka
 
 [![Release](https://img.shields.io/badge/release-v0.1.0-a855f7)](https://github.com/twzuka/muzikalniy_vorishka/releases/tag/v0.1.0)
+[![CI](https://github.com/twzuka/muzikalniy_vorishka/actions/workflows/ci.yml/badge.svg)](https://github.com/twzuka/muzikalniy_vorishka/actions/workflows/ci.yml)
 
-Терминальный загрузчик треков с **фиолетовым** интерфейсом:
+## Русский
 
-| Источник | Как работает |
-|----------|----------------|
-| **Яндекс Музыка** | API `yandex-music` (полные треки — с аккаунтом и Плюсом) |
-| **Spotify** | `spotdl` (метаданные Spotify → аудио с YouTube) |
-| **SoundCloud** | `yt-dlp` |
+`muzikalniy_vorishka` — приложение для загрузки аудио из Яндекс Музыки, Spotify и SoundCloud. Проект предоставляет терминальный интерфейс, дополнительный оконный режим и готовые Windows-пакеты.
 
-Только для личного офлайн-прослушивания. Соблюдайте условия сервисов и авторские права.
+Используйте программу только в соответствии с законодательством, условиями соответствующих сервисов и правами правообладателей.
 
----
+### Возможности
 
-## Clone (GitHub)
+- Яндекс Музыка: OAuth-вход, треки, поиск, альбомы, плейлисты и «Мне нравится».
+- Spotify: загрузка через `spotdl`; аудио подбирается внешним сервисом, используемым `spotdl`.
+- SoundCloud: загрузка через `yt-dlp`.
+- Форматы: MP3, M4A/AAC и Opus — в зависимости от источника и наличия `ffmpeg`.
+- Повторные попытки при временных сетевых ошибках.
+- Атомарное сохранение через временные `.part`-файлы.
+- Проверка фактически созданных аудиофайлов вместо доверия одному коду выхода внешней программы.
+- SQLite-журнал и возобновление массовых загрузок Яндекс Музыки.
+- Автоматическое открытие папки назначения после успешной загрузки.
+- Диагностика DNS/HTTP для основных внешних сервисов.
+- Проверка версий Python, `ffmpeg`, `spotdl` и `yt-dlp`.
+- Адаптивный терминальный интерфейс.
+- Дополнительный GUI-режим на базе Tkinter.
 
-```bash
-git clone git@github.com:twzuka/muzikalniy_vorishka.git
-cd muzikalniy_vorishka
-```
+### Установка для обычных пользователей Windows
 
-или HTTPS:
+Рекомендуемый вариант — скачать Windows Installer или portable ZIP из раздела Releases. Для готовых пакетов Python устанавливать не требуется.
 
-```bash
-git clone https://github.com/twzuka/muzikalniy_vorishka.git
-cd muzikalniy_vorishka
-```
+**Installer**
 
----
+1. Запустите `muzikalniy_vorishka-setup.exe`.
+2. При необходимости создайте ярлык на рабочем столе.
+3. Запустите приложение из меню «Пуск» или с рабочего стола.
 
-## Быстрый старт (любой ПК)
+**Portable ZIP**
 
-### Windows
+1. Распакуйте архив в удобную папку.
+2. Запустите оконную версию:
 
-1. Установите [Python 3.10+](https://www.python.org/downloads/)  
-   (галочка **Add python.exe to PATH**)
-2. (Рекомендуется) [ffmpeg](https://ffmpeg.org/download.html) или:
-   ```bat
-   winget install Gyan.FFmpeg
+   ```powershell
+   .\run_portable_gui.bat
    ```
-3. Дважды кликните **`install.bat`** — создаст `.venv` и поставит библиотеки  
-   (переменные прокси для pip отключаются только внутри процесса установки)
-4. Дважды кликните **`run.bat`** — откроется меню
 
-Или в PowerShell:
+3. Для терминальной версии:
+
+   ```powershell
+   .\run_portable.bat
+   ```
+
+Portable-версия хранит загрузки, журнал и настройки в папке `data` рядом с приложением. Установленная версия использует `%LOCALAPPDATA%\muzikalniy_vorishka`.
+
+### Запуск из исходников
+
+Требования:
+
+- Python 3.10 или новее;
+- `ffmpeg` для конвертации и части функций Spotify/SoundCloud;
+- доступ к сети для внешних сервисов.
+
+#### Windows
 
 ```powershell
-cd путь\к\muzikalniy_vorishka
+git clone https://github.com/twzuka/muzikalniy_vorishka.git
+cd muzikalniy_vorishka
 .\install.bat
 .\run.bat
 ```
 
-### Linux / macOS
+При необходимости `ffmpeg` можно установить через:
+
+```powershell
+winget install Gyan.FFmpeg
+```
+
+#### Linux/macOS
 
 ```bash
+git clone https://github.com/twzuka/muzikalniy_vorishka.git
 cd muzikalniy_vorishka
 chmod +x install.sh run.sh
 ./install.sh
 ./run.sh
 ```
 
-ffmpeg:
+Примеры установки `ffmpeg`:
 
 ```bash
-# Ubuntu/Debian
+# Debian/Ubuntu
 sudo apt install ffmpeg
+
 # macOS
 brew install ffmpeg
 ```
 
-### Без скриптов
+#### Ручная установка
 
 ```bash
 python -m venv .venv
-# Windows: .venv\Scripts\activate
-# Unix:    source .venv/bin/activate
+
+# Windows
+.venv\Scripts\activate
+
+# Linux/macOS
+source .venv/bin/activate
+
 python -m pip install -r requirements.txt
 python main.py
 ```
 
-При первом запуске `main.py` сам предложит установить недостающие пакеты из `requirements.txt`.
-Для запуска без Spotify достаточно базовых пакетов: если `spotdl` или `yt-dlp` не установлены,
-соответствующий раздел покажет понятное сообщение, а остальные источники продолжат работать.
+### Режимы запуска
 
----
+Терминальный интерфейс:
 
-## Меню
+```powershell
+python main.py
+```
 
-1. Выбор сервиса: Яндекс / Spotify / SoundCloud / Настройки  
-2. Действие (трек, поиск, альбом, плейлист…)  
-3. Файлы → папка **`downloads/`** рядом с программой  
+Оконный интерфейс:
+
+```powershell
+python main.py --gui
+```
+
+Диагностический режим:
+
+```powershell
+python main.py --debug
+```
+
+Если необязательный внешний инструмент не установлен, соответствующий раздел сообщит об этом, а остальные источники продолжат работать.
 
 ### Яндекс Музыка
 
-В меню: **Войти в аккаунт** (OAuth Device Flow).  
-Токен: `~/.muzikalniy_vorishka_token`  
-или переменные `MUZIKALNIY_VORISHKA_TOKEN` / `YANDEX_MUSIC_TOKEN`.
+Войдите через пункт **Войти в аккаунт (OAuth)**. Токен сохраняется в пользовательской папке и не помещается в репозиторий.
 
-### Прокси и VPN
+Поддерживаемые источники токена:
 
-Отдельного пункта прокси в интерфейсе нет. Если VPN или прокси требует
-явной настройки, задайте переменную окружения перед запуском:
+- `~/.muzikalniy_vorishka_token`;
+- `~/.ym_token`;
+- `MUZIKALNIY_VORISHKA_TOKEN`;
+- `YANDEX_MUSIC_TOKEN`.
+
+Полный доступ к контенту зависит от прав аккаунта и условий Яндекс Музыки.
+
+### VPN и прокси
+
+Отдельной настройки прокси в интерфейсе нет. Для явного прокси используйте переменную окружения:
 
 ```powershell
 $env:MUZIKALNIY_VORISHKA_PROXY = "socks5://127.0.0.1:10808"
 .\run.bat
 ```
 
-Также поддерживаются `YANDEX_MUSIC_PROXY`, `HTTP_PROXY`, `HTTPS_PROXY` и
-`ALL_PROXY` для внешних загрузчиков. При обычном VPN эти переменные лучше
-не задавать, чтобы не конфликтовать с маршрутизацией системы.
+Также поддерживаются `YANDEX_MUSIC_PROXY`, `HTTP_PROXY`, `HTTPS_PROXY` и `ALL_PROXY`.
 
----
+При использовании обычного системного VPN эти переменные задавать не следует: лишний прокси может конфликтовать с маршрутизацией VPN. Проверка DNS/HTTP доступна в меню **Настройки → Проверить сеть и VPN**.
 
-## Структура
+### Данные приложения
 
-```
-muzikalniy_vorishka/
-├── main.py                 # точка входа (+ автопроверка библиотек)
-├── install.bat / run.bat   # Windows
-├── install.sh / run.sh     # Linux / macOS
-├── requirements.txt        # все нужные pip-пакеты
-├── README.md
-├── downloads/              # сюда кладутся треки (создаётся сама)
-└── muzikalniy_vorishka/    # код
-    ├── ui.py               # интерфейс
-    ├── config.py
-    ├── common.py
-    ├── paths.py
-    └── sources/
-        ├── yandex.py
-        ├── spotify.py
-        └── soundcloud.py
-```
+| Режим | Настройки и журнал | Загрузки |
+|---|---|---|
+| Исходники | пользовательский конфиг или папка проекта | `downloads/` |
+| Portable | `data/` рядом с приложением | `data/downloads/` |
+| Установка Windows | `%LOCALAPPDATA%\muzikalniy_vorishka` | `%LOCALAPPDATA%\muzikalniy_vorishka\downloads` |
 
----
+Массовые загрузки Яндекс Музыки записываются в SQLite-журнал. При повторном запуске уже завершённые элементы пропускаются только при наличии корректного файла; удалённые или незавершённые файлы скачиваются повторно.
 
-## requirements.txt
+### Тестирование
 
-| Пакет | Зачем |
-|-------|--------|
-| `yandex-music` | Яндекс Музыка |
-| `yt-dlp` | SoundCloud (и движок spotdl) |
-| `spotdl` | Spotify |
-| `rich` | цветное меню |
-| `mutagen` | теги и обложки |
-| `requests` + `urllib3` + … | HTTP |
-| `PySocks` | SOCKS-прокси |
-| `typing-extensions` | yandex-music |
-
-Системно (не pip): **Python 3.10+**, **ffmpeg** (Spotify / SoundCloud / mp3).
-
----
-
-## Перенос на другой компьютер
-
-1. Скопируйте всю папку проекта (`.venv` можно не копировать)  
-2. На новом ПК: `install.bat` / `./install.sh`  
-3. `run.bat` / `./run.sh`  
-
-Токен Яндекса лежит в домашней папке пользователя — на новом ПК снова **Войти в аккаунт**.
-
-## Проверка
+Обычные проверки без внешней сети:
 
 ```powershell
-python -m pytest -q -m "not live"
+python -m pytest -q -m "not live and not integration"
 ```
 
-Для установки зависимостей разработки используйте `requirements-dev.txt`.
-
-Live-проверка Яндекс Музыки запускается отдельно и требует токен:
+Стресс-тесты:
 
 ```powershell
-python -m pytest -q -m live
+python -m pytest -q -m stress
 ```
 
-Настройки сохраняются в конфигурации пользователя и переживают перезапуск приложения.
-При сетевых сбоях загрузчики используют ограниченные повторные попытки, а незавершённые
-загрузки не считаются готовыми файлами.
-
-### Журнал и возобновление
-
-Массовые загрузки Яндекс Музыки записываются в SQLite-журнал в папке конфигурации
-пользователя. Уже завершённые элементы пропускаются при повторном запуске, поэтому
-прерванный альбом или плейлист можно запустить ещё раз без повторной загрузки готовых
-треков.
-
-### Диагностика и GUI
-
-В меню **Настройки** доступны проверки DNS/HTTP для сервисов, версии внешних инструментов
-и журнал последних загрузок. После успешной загрузки папка назначения открывается
-автоматически.
-Для компактного оконного режима можно запустить:
+Полный локальный набор:
 
 ```powershell
-python main.py --gui
+python -m pytest -q
 ```
 
-GUI использует те же загрузчики, что и CLI; CLI остаётся основным режимом с полной
-функциональностью альбомов, плейлистов и настроек.
-
-Для optional-интеграционных проверок всех источников:
+Интеграционные проверки внешних сервисов запускаются отдельно:
 
 ```powershell
 $env:MUSIC_INTEGRATION = "1"
 python -m pytest -q -m integration
 ```
 
-Для локального стресс-теста без внешней сети:
+Они требуют сети, а для Яндекс Музыки — действующего токена. Внешние сервисы могут изменять API, ограничивать запросы или работать нестабильно; поэтому интеграционные проверки не запускаются в CI по умолчанию.
+
+### Сборка Windows-пакетов
+
+Для сборки нужен Python и зависимости из `requirements-build.txt`:
+
+```powershell
+.\packaging\build_windows.ps1 -SkipInstaller
+```
+
+Результат:
+
+```text
+dist\muzikalniy_vorishka-portable.zip
+```
+
+Для сборки Installer установите Inno Setup, добавьте `ISCC.exe` в `PATH` и выполните:
+
+```powershell
+.\packaging\build_windows.ps1
+```
+
+Чтобы включить найденный в `PATH` `ffmpeg` в пакет:
+
+```powershell
+.\packaging\build_windows.ps1 -IncludeFfmpeg
+```
+
+Скрипт не скачивает `ffmpeg` скрыто. Если бинарник не найден, установите его отдельно или используйте системную установку.
+
+### Внешние зависимости
+
+| Компонент | Назначение |
+|---|---|
+| `yandex-music` | API Яндекс Музыки |
+| `spotdl` | метаданные Spotify и поиск аудио |
+| `yt-dlp` | SoundCloud |
+| `rich` | терминальный интерфейс |
+| `mutagen` | теги и обложки |
+| `requests` | HTTP-запросы и диагностика |
+| `PySocks` | SOCKS-прокси |
+| `ffmpeg` | конвертация и обработка аудио |
+
+### Структура проекта
+
+```text
+.
+├── main.py
+├── gui_entry.py
+├── install.bat
+├── run.bat
+├── install.sh
+├── run.sh
+├── packaging/
+├── requirements.txt
+├── requirements-dev.txt
+├── tests/
+└── muzikalniy_vorishka/
+    ├── ui.py
+    ├── gui.py
+    ├── config.py
+    ├── journal.py
+    ├── network.py
+    ├── tools.py
+    └── sources/
+```
+
+### Лицензирование и ответственность
+
+Проверяйте права на загружаемый контент и соблюдайте условия использования соответствующих платформ. Разработчик не гарантирует постоянную доступность внешних сервисов, корректность результатов сторонних инструментов или работу через конкретного VPN-провайдера.
+
+---
+
+## English
+
+`muzikalniy_vorishka` is an audio downloader for Yandex Music, Spotify, and SoundCloud. It provides a terminal interface, an optional desktop GUI, and Windows distribution packages.
+
+Use the software only in accordance with applicable law, the terms of the relevant services, and the rights of copyright holders.
+
+### Features
+
+- Yandex Music: OAuth login, tracks, search, albums, playlists, and liked tracks.
+- Spotify: downloads through `spotdl`; audio is resolved by an external service used by `spotdl`.
+- SoundCloud: downloads through `yt-dlp`.
+- MP3, M4A/AAC, and Opus support where supported by the source and `ffmpeg`.
+- Bounded retries for transient network failures.
+- Atomic writes using temporary `.part` files.
+- Verification of actual audio output instead of trusting an external process exit code alone.
+- SQLite journal and resumable Yandex Music batch downloads.
+- Automatic opening of the destination folder after successful downloads.
+- DNS/HTTP diagnostics for the main external services.
+- Version reporting for Python, `ffmpeg`, `spotdl`, and `yt-dlp`.
+- Responsive terminal layout.
+- Optional Tkinter desktop GUI.
+
+### Windows installation for end users
+
+The recommended option is to download the Windows Installer or portable ZIP from Releases. Python is not required for prebuilt packages.
+
+**Installer**
+
+1. Run `muzikalniy_vorishka-setup.exe`.
+2. Create a desktop shortcut if needed.
+3. Launch the application from the Start Menu or desktop.
+
+**Portable ZIP**
+
+1. Extract the archive to any directory.
+2. Launch the desktop version:
+
+   ```powershell
+   .\run_portable_gui.bat
+   ```
+
+3. Launch the terminal version:
+
+   ```powershell
+   .\run_portable.bat
+   ```
+
+The portable build stores downloads, the journal, and settings in the `data` directory next to the application. The installed build uses `%LOCALAPPDATA%\muzikalniy_vorishka`.
+
+### Run from source
+
+Requirements:
+
+- Python 3.10 or newer;
+- `ffmpeg` for conversion and some Spotify/SoundCloud operations;
+- network access to external services.
+
+#### Windows
+
+```powershell
+git clone https://github.com/twzuka/muzikalniy_vorishka.git
+cd muzikalniy_vorishka
+.\install.bat
+.\run.bat
+```
+
+Install `ffmpeg` when needed:
+
+```powershell
+winget install Gyan.FFmpeg
+```
+
+#### Linux/macOS
+
+```bash
+git clone https://github.com/twzuka/muzikalniy_vorishka.git
+cd muzikalniy_vorishka
+chmod +x install.sh run.sh
+./install.sh
+./run.sh
+```
+
+Example `ffmpeg` installation:
+
+```bash
+# Debian/Ubuntu
+sudo apt install ffmpeg
+
+# macOS
+brew install ffmpeg
+```
+
+#### Manual installation
+
+```bash
+python -m venv .venv
+
+# Windows
+.venv\Scripts\activate
+
+# Linux/macOS
+source .venv/bin/activate
+
+python -m pip install -r requirements.txt
+python main.py
+```
+
+### Run modes
+
+Terminal interface:
+
+```powershell
+python main.py
+```
+
+Desktop interface:
+
+```powershell
+python main.py --gui
+```
+
+Debug mode:
+
+```powershell
+python main.py --debug
+```
+
+If an optional external tool is not installed, the corresponding source reports a clear error while the other sources remain available.
+
+### Yandex Music
+
+Use **Log in (OAuth)** in the application menu. The token is stored in the user profile and is never written to the repository.
+
+Supported token sources:
+
+- `~/.muzikalniy_vorishka_token`;
+- `~/.ym_token`;
+- `MUZIKALNIY_VORISHKA_TOKEN`;
+- `YANDEX_MUSIC_TOKEN`.
+
+Full content access depends on the account permissions and the terms of Yandex Music.
+
+### VPN and proxy
+
+There is no proxy editor in the UI. Configure an explicit proxy through an environment variable:
+
+```powershell
+$env:MUZIKALNIY_VORISHKA_PROXY = "socks5://127.0.0.1:10808"
+.\run.bat
+```
+
+The application also recognizes `YANDEX_MUSIC_PROXY`, `HTTP_PROXY`, `HTTPS_PROXY`, and `ALL_PROXY`.
+
+Do not set these variables when using a regular system VPN unless an explicit proxy is required. An unnecessary proxy may conflict with VPN routing. DNS/HTTP checks are available under **Settings → Check network and VPN**.
+
+### Application data
+
+| Mode | Settings and journal | Downloads |
+|---|---|---|
+| Source checkout | user configuration or project directory | `downloads/` |
+| Portable | `data/` next to the application | `data/downloads/` |
+| Windows installation | `%LOCALAPPDATA%\muzikalniy_vorishka` | `%LOCALAPPDATA%\muzikalniy_vorishka\downloads` |
+
+Yandex Music batch downloads are recorded in a SQLite journal. When a batch is resumed, completed items are skipped only if a valid output file still exists; deleted or incomplete files are downloaded again.
+
+### Testing
+
+Standard checks without external network access:
+
+```powershell
+python -m pytest -q -m "not live and not integration"
+```
+
+Stress tests:
 
 ```powershell
 python -m pytest -q -m stress
 ```
 
-## ffmpeg
+Full local suite:
 
-Программа ищет ffmpeg в:
+```powershell
+python -m pytest -q
+```
 
-- PATH  
-- WinGet Links (`%LOCALAPPDATA%\Microsoft\WinGet\Links\`)  
-- типовые пути (`C:\ffmpeg\bin`, `/usr/bin`, …)  
-- локальную копию spotdl  
+Run external-service integration checks separately:
 
-Если winget поставил FFmpeg, но команда `ffmpeg` «не находится» — перезапустите терминал или добавьте Links в PATH. Spotify/SoundCloud всё равно найдут бинарник автоматически.
+```powershell
+$env:MUSIC_INTEGRATION = "1"
+python -m pytest -q -m integration
+```
+
+Integration checks require network access and a valid Yandex Music token. External services may change their APIs, rate-limit requests, or become temporarily unavailable; therefore integration checks are not enabled in CI by default.
+
+### Building Windows packages
+
+The build requires Python and the dependencies in `requirements-build.txt`:
+
+```powershell
+.\packaging\build_windows.ps1 -SkipInstaller
+```
+
+Output:
+
+```text
+dist\muzikalniy_vorishka-portable.zip
+```
+
+To build the Installer, install Inno Setup, add `ISCC.exe` to `PATH`, and run:
+
+```powershell
+.\packaging\build_windows.ps1
+```
+
+To include an `ffmpeg` binary already available in `PATH`:
+
+```powershell
+.\packaging\build_windows.ps1 -IncludeFfmpeg
+```
+
+The build script does not download `ffmpeg` silently. Install it separately or use a system-wide installation.
+
+### External dependencies
+
+| Component | Purpose |
+|---|---|
+| `yandex-music` | Yandex Music API |
+| `spotdl` | Spotify metadata and audio search |
+| `yt-dlp` | SoundCloud downloads |
+| `rich` | Terminal interface |
+| `mutagen` | Tags and cover art |
+| `requests` | HTTP requests and diagnostics |
+| `PySocks` | SOCKS proxy support |
+| `ffmpeg` | Audio conversion and processing |
+
+### Project structure
+
+```text
+.
+├── main.py
+├── gui_entry.py
+├── install.bat
+├── run.bat
+├── install.sh
+├── run.sh
+├── packaging/
+├── requirements.txt
+├── requirements-dev.txt
+├── tests/
+└── muzikalniy_vorishka/
+    ├── ui.py
+    ├── gui.py
+    ├── config.py
+    ├── journal.py
+    ├── network.py
+    ├── tools.py
+    └── sources/
+```
+
+### Legal and responsibility
+
+Verify that you have the right to download the content and comply with the terms of the relevant platforms. The project does not guarantee permanent availability of external services, stable behavior of third-party tools, or compatibility with a particular VPN provider.
