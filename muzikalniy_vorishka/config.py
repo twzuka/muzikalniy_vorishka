@@ -34,6 +34,9 @@ class Settings:
     ym_token_file: Path = field(default_factory=lambda: YM_TOKEN_FILE)
     skip_existing: bool = True
     debug: bool = False
+    theme: str = "violet"
+    accent_color: str = "#c084fc"
+    opacity: float = 0.94
 
     def resolve(self) -> None:
         self._load_persisted()
@@ -76,6 +79,20 @@ class Settings:
                 raise ValueError("Прокси должен иметь формат http:// или socks5://...")
         if not self.template.strip():
             raise ValueError("Шаблон имени файла не может быть пустым")
+        if not isinstance(self.theme, str) or not self.theme.strip():
+            raise ValueError("Тема интерфейса не может быть пустой")
+        if (
+            not isinstance(self.accent_color, str)
+            or len(self.accent_color) != 7
+            or not self.accent_color.startswith("#")
+        ):
+            raise ValueError("Акцентный цвет должен быть в формате #RRGGBB")
+        try:
+            int(self.accent_color[1:], 16)
+        except ValueError as exc:
+            raise ValueError("Акцентный цвет должен быть в формате #RRGGBB") from exc
+        if not 0.75 <= float(self.opacity) <= 1:
+            raise ValueError("Прозрачность должна быть в диапазоне 75–100%")
 
     def save(self) -> None:
         self.validate()
@@ -89,6 +106,9 @@ class Settings:
             "proxy": self.proxy,
             "skip_existing": self.skip_existing,
             "debug": self.debug,
+            "theme": self.theme,
+            "accent_color": self.accent_color,
+            "opacity": self.opacity,
         }
         tmp = APP_CONFIG_FILE.with_name(
             f".{APP_CONFIG_FILE.name}.{os.getpid()}.tmp"
@@ -128,6 +148,12 @@ class Settings:
                 self.skip_existing = data["skip_existing"]
             if isinstance(data.get("debug"), bool):
                 self.debug = data["debug"]
+            if isinstance(data.get("theme"), str):
+                self.theme = data["theme"]
+            if isinstance(data.get("accent_color"), str):
+                self.accent_color = data["accent_color"]
+            if isinstance(data.get("opacity"), (int, float)):
+                self.opacity = float(data["opacity"])
         except (OSError, ValueError, TypeError):
             # A corrupt config must not prevent the app from starting.
             return
