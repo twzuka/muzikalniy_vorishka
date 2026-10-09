@@ -1,6 +1,6 @@
 # muzikalniy_vorishka
 
-[![Release](https://img.shields.io/badge/release-v0.1.4-a855f7)](https://github.com/twzuka/muzikalniy_vorishka/releases/tag/v0.1.4)
+[![Release](https://img.shields.io/badge/release-v0.1.5-a855f7)](https://github.com/twzuka/muzikalniy_vorishka/releases/tag/v0.1.5)
 [![CI](https://github.com/twzuka/muzikalniy_vorishka/actions/workflows/ci.yml/badge.svg)](https://github.com/twzuka/muzikalniy_vorishka/actions/workflows/ci.yml)
 
 ## Русский
