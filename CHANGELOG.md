@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## [0.1.5] — Themed desktop interface
+
+- The release packages include the new console-inspired block GUI.
+- Added configurable accent color, opacity, and theme presets.
+
 ## [0.1.4] — Complete platform packages
 
 - Windows, Linux x64, and macOS Apple Silicon release archives.
