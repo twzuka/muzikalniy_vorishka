@@ -25,6 +25,7 @@ from muzikalniy_vorishka.sources import soundcloud as sc
 from muzikalniy_vorishka.sources import spotify as sp
 from muzikalniy_vorishka.sources import yandex as ym
 from muzikalniy_vorishka.tools import versions
+from muzikalniy_vorishka.track_list import read_csv_tracks
 
 # ── Purple palette ──────────────────────────────────────────────────────────
 # violet / purple accents on dark base
@@ -396,6 +397,7 @@ def spotify_menu(settings: Settings) -> None:
             [
                 ("url", "Скачать по ссылке (трек / альбом / плейлист)"),
                 ("search", "Скачать по названию (поиск)"),
+                ("csv", "Скачать список треков из CSV"),
             ],
             back_label="К выбору сервиса",
         )
@@ -423,6 +425,30 @@ def spotify_menu(settings: Settings) -> None:
                     continue
                 result = sp.download(query, settings, log)
                 offer_open_folder(settings.output, success=result == 0)
+            elif action == "csv":
+                filename = ask("Путь к CSV-файлу").strip().strip('"')
+                if not filename:
+                    continue
+                tracks, skipped = read_csv_tracks(Path(filename).expanduser())
+                if skipped:
+                    log(f"[warn] Пропущены строки без исполнителя или названия: {', '.join(map(str, skipped))}")
+                if not tracks:
+                    log("[err] В CSV нет подходящих треков")
+                    continue
+                log(f"[..] Найдено треков: {len(tracks)}")
+                if not Confirm.ask("Начать поиск и загрузку?", default=True):
+                    continue
+                failed = []
+                for index, (artist, title) in enumerate(tracks, 1):
+                    query = f"{artist} - {title}"
+                    log(f"[{index}/{len(tracks)}] {query}")
+                    if sp.download(query, settings, log) != 0:
+                        failed.append(query)
+                log(f"[..] Обработано: {len(tracks)}; ошибок: {len(failed)}")
+                for query in failed:
+                    log(f"[err] {query}")
+                log("[warn] Проверьте файлы и версии: успешный вызов не гарантирует точное совпадение")
+                offer_open_folder(settings.output, success=len(failed) < len(tracks))
         except Exception as e:
             report_error(settings, e)
 
