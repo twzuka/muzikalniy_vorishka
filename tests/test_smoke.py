@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import subprocess
 from pathlib import Path
 from unittest.mock import patch
 
@@ -11,6 +12,16 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+
+
+def test_command_line_version() -> None:
+    from muzikalniy_vorishka import __version__
+
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "main.py"), "--version"],
+        cwd=ROOT, text=True, capture_output=True, check=True, timeout=10,
+    )
+    assert result.stdout.strip() == __version__
 
 
 def test_imports() -> None:

@@ -16,6 +16,24 @@ from muzikalniy_vorishka.sources.yandex import download_track
 from muzikalniy_vorishka.sources.yandex import parse_playlist_ref
 
 
+def test_spotify_uses_internal_dispatch_when_frozen(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", "app.exe")
+    assert spotify._spotdl_cmd() == ["app.exe", "--spotdl"]
+
+
+@pytest.mark.parametrize("entry_module", ["main", "scripts.gui_entry"])
+def test_frozen_spotdl_entry_dispatches_arguments(entry_module: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    import importlib
+    from muzikalniy_vorishka import spotdl_entry
+
+    seen: list[list[str]] = []
+    monkeypatch.setattr(sys, "argv", ["app.exe", "--spotdl", "--version"])
+    monkeypatch.setattr(spotdl_entry, "run", lambda: seen.append(sys.argv[:]) or 0)
+    assert importlib.import_module(entry_module).main() == 0
+    assert seen == [["app.exe", "--version"]]
+
+
 def test_sanitize_windows_names() -> None:
     assert sanitize_filename("a/b") == "a_b"
     assert sanitize_filename("CON") == "_CON"

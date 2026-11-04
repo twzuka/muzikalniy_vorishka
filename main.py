@@ -65,11 +65,11 @@ def ensure_deps() -> bool:
 
     answer = input("Установить сейчас через pip? [Y/n]: ").strip().lower()
     if answer in ("n", "no", "н", "нет"):
-        print(f"\nВручную:\n  python install_deps.py\n  или: python -m pip install -r \"{req}\"")
+        print(f"\nВручную:\n  python scripts/install_deps.py\n  или: python -m pip install -r \"{req}\"")
         return False
 
     # install_deps.py only changes the child process environment (Windows VPN fix)
-    helper = ROOT / "install_deps.py"
+    helper = ROOT / "scripts" / "install_deps.py"
     if helper.is_file():
         code = subprocess.call(
             [sys.executable, str(helper), "--python", sys.executable,
@@ -82,7 +82,7 @@ def ensure_deps() -> bool:
     if code != 0:
         print(
             "\nУстановка не удалась. Попробуйте:\n"
-            f"  {sys.executable} install_deps.py\n"
+            f"  {sys.executable} scripts/install_deps.py\n"
             "или временно выключите VPN/прокси и: install.bat"
         )
         return False
@@ -97,6 +97,16 @@ def ensure_deps() -> bool:
 
 
 def main() -> int:
+    if len(sys.argv) > 1 and sys.argv[1] == "--spotdl":
+        from muzikalniy_vorishka.spotdl_entry import run
+
+        del sys.argv[1]
+        return run()
+    if "--version" in sys.argv[1:]:
+        from muzikalniy_vorishka import __version__
+
+        print(__version__)
+        return 0
     if "--debug" in sys.argv[1:]:
         os.environ["MUZIKALNIY_VORISHKA_DEBUG"] = "1"
     if not ensure_deps():

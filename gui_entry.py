@@ -1,15 +1,6 @@
-"""Windowed entry point for the packaged desktop build."""
+"""Compatibility entry point for the desktop interface."""
 
-from __future__ import annotations
-
-from muzikalniy_vorishka.config import Settings
-from muzikalniy_vorishka.gui import run_gui
-
-
-def main() -> int:
-    settings = Settings()
-    settings.resolve()
-    return run_gui(settings)
+from scripts.gui_entry import main
 
 
 if __name__ == "__main__":

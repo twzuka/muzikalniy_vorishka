@@ -8,19 +8,20 @@ PLATFORM="${1:?platform name is required}"
 ARCH="${2:?architecture name is required}"
 TAG="${3:?release tag is required}"
 
-python3 -m pip install -r requirements-build.txt
+python3 -m pip install -r requirements/build.txt
 python3 -m pip install -r requirements.txt
 rm -rf build dist
 
 COMMON=(
-  --noconfirm --clean --onedir
+  --noconfirm --clean --onedir --paths "$ROOT"
   --collect-all yandex_music
   --collect-all spotdl
   --collect-all yt_dlp
+  --collect-data pykakasi
 )
 
 python3 -m PyInstaller "${COMMON[@]}" --name muzikalniy_vorishka main.py
-python3 -m PyInstaller "${COMMON[@]}" --windowed --name muzikalniy_vorishka-gui gui_entry.py
+python3 -m PyInstaller "${COMMON[@]}" --windowed --name muzikalniy_vorishka-gui scripts/gui_entry.py
 
 cp README.md LICENSE* dist/ 2>/dev/null || true
 cp packaging/run_portable.sh packaging/run_portable_gui.sh dist/

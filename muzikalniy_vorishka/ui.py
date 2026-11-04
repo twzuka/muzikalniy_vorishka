@@ -434,8 +434,13 @@ def spotify_menu(settings: Settings) -> None:
                     log(f"[warn] Пропущены строки без исполнителя или названия: {', '.join(map(str, skipped))}")
                 if not tracks:
                     log("[err] В CSV нет подходящих треков")
+                    pause()
                     continue
                 log(f"[..] Найдено треков: {len(tracks)}")
+                for artist, title in tracks[:5]:
+                    log(f"[..] {artist} — {title}")
+                if len(tracks) > 5:
+                    log(f"[..] И ещё {len(tracks) - 5}")
                 if not Confirm.ask("Начать поиск и загрузку?", default=True):
                     continue
                 failed = []

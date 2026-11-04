@@ -67,7 +67,7 @@ if not exist "%~dp0.venv\Scripts\python.exe" (
 )
 
 echo [2/3] Installing packages (proxy auto-disabled for pip) ...
-"%~dp0.venv\Scripts\python.exe" "%~dp0install_deps.py" --python "%~dp0.venv\Scripts\python.exe" install -r "%~dp0requirements.txt"
+"%~dp0.venv\Scripts\python.exe" "%~dp0scripts\install_deps.py" --python "%~dp0.venv\Scripts\python.exe" install -r "%~dp0requirements.txt"
 if errorlevel 1 (
   echo.
   echo [ERROR] pip install failed even with proxy bypass.

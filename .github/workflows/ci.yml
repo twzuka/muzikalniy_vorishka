@@ -16,6 +16,6 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
-      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pip install -r requirements/dev.txt
       - run: python -m pytest -q -m "not live"
       - run: python -m pytest -q -m stress

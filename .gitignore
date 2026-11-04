@@ -1,5 +1,7 @@
 # ── Virtual environments ──────────────────────────────────
 .venv/
+.venv-qt/
+.venv-qt314/
 venv/
 env/
 ENV/

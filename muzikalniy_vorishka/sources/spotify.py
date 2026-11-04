@@ -39,6 +39,8 @@ def spotdl_available() -> bool:
 
 
 def _spotdl_cmd() -> list[str]:
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--spotdl"]
     if shutil.which("spotdl"):
         return ["spotdl"]
     return [sys.executable, "-m", "spotdl"]
