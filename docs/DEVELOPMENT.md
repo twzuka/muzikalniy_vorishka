@@ -19,6 +19,8 @@ python -m pytest -q -m "not live and not integration"
 
 Use `python -m pytest -q -m stress` for stress tests. External-service tests require `MUSIC_INTEGRATION=1`, network access and, for Yandex Music, a valid account token.
 
+On Ubuntu, Qt requires system libraries that can be installed with `sudo apt-get install libegl1 libopengl0 libxkbcommon0`.
+
 ## Windows builds
 
 ```powershell
