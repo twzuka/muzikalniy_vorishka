@@ -19,6 +19,7 @@ $common = @(
     "--collect-all", "yandex_music",
     "--collect-all", "spotdl",
     "--collect-all", "yt_dlp",
+    "--collect-all", "yt_dlp_ejs",
     "--collect-data", "pykakasi"
 )
 
@@ -30,7 +31,8 @@ try {
     & $pythonExe -m PyInstaller @common --name muzikalniy_vorishka main.py
     if ($LASTEXITCODE -ne 0) { throw "CLI build failed." }
 
-    & $pythonExe -m PyInstaller @common --windowed --name muzikalniy_vorishka-gui scripts/gui_entry.py
+    & $pythonExe -m PyInstaller @common --windowed --icon assets/logo/cat.ico `
+        --add-data "assets/logo/cat-256.png;assets/logo" --name muzikalniy_vorishka-gui scripts/gui_entry.py
     if ($LASTEXITCODE -ne 0) { throw "GUI build failed." }
 } finally {
     $env:PATH = $originalPath

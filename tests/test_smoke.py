@@ -62,11 +62,14 @@ def test_yandex_live() -> None:
     if not ym.load_token(s):
         pytest.skip("no Yandex Music token")
         return
-    client = ym.create_client(s, lambda _m: None)
-    track = ym.get_track(client, "330765")
+    try:
+        client = ym.create_client(s, lambda _m: None)
+        track = ym.get_track(client, "330765")
+        found = ym.search_tracks(client, "radiohead creep", limit=1)
+    except Exception:
+        pytest.fail("Yandex Music request failed; details hidden to protect the token", pytrace=False)
     assert track is not None
     assert "Creep" in (track.title or "")
-    found = ym.search_tracks(client, "radiohead creep", limit=1)
     assert found
 
 

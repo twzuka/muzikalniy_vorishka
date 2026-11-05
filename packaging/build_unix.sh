@@ -17,11 +17,14 @@ COMMON=(
   --collect-all yandex_music
   --collect-all spotdl
   --collect-all yt_dlp
+  --collect-all yt_dlp_ejs
   --collect-data pykakasi
 )
 
 python3 -m PyInstaller "${COMMON[@]}" --name muzikalniy_vorishka main.py
-python3 -m PyInstaller "${COMMON[@]}" --windowed --name muzikalniy_vorishka-gui scripts/gui_entry.py
+python3 -m PyInstaller "${COMMON[@]}" --windowed \
+  --add-data "assets/logo/cat-256.png:assets/logo" \
+  --name muzikalniy_vorishka-gui scripts/gui_entry.py
 
 cp README.md LICENSE* dist/ 2>/dev/null || true
 cp packaging/run_portable.sh packaging/run_portable_gui.sh dist/

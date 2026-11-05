@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import logging
 import re
 from pathlib import Path
 from typing import Callable, Optional
@@ -16,6 +17,7 @@ from muzikalniy_vorishka.common import (
     sanitize_filename,
 )
 from muzikalniy_vorishka.config import Settings, YM_TOKEN_FILE
+from muzikalniy_vorishka.audio_report import describe
 
 LogFn = Callable[[str], None]
 
@@ -112,13 +114,8 @@ def create_client(settings: Settings, log: LogFn = _log_default):
     return client
 
 
-def login(settings: Settings, log: LogFn = _log_default) -> str:
+def device_auth(settings: Settings, on_code, should_cancel=None) -> str:
     from yandex_music import Client
-
-    def on_code(code) -> None:
-        log(f"Откройте:  {code.verification_url}")
-        log(f"Код:       {code.user_code}")
-        log("Подтвердите вход в браузере…")
 
     if settings.proxy:
         from yandex_music.utils.request import Request
@@ -127,8 +124,24 @@ def login(settings: Settings, log: LogFn = _log_default) -> str:
     else:
         client = Client()
 
-    oauth = client.device_auth(on_code=on_code)
-    token = oauth.access_token
+    # The library's debug decorator logs return values, including OAuth tokens.
+    logger = logging.getLogger("yandex_music._client.device_auth")
+    previous_level = logger.level
+    logger.setLevel(max(previous_level, logging.INFO))
+    try:
+        oauth = client.device_auth(on_code=on_code, should_cancel=should_cancel)
+    finally:
+        logger.setLevel(previous_level)
+    return oauth.access_token
+
+
+def login(settings: Settings, log: LogFn = _log_default) -> str:
+    def on_code(code) -> None:
+        log(f"Откройте:  {code.verification_url}")
+        log(f"Код:       {code.user_code}")
+        log("Подтвердите вход в браузере…")
+
+    token = device_auth(settings, on_code)
     save_token(token, settings.ym_token_file)
     settings.ym_token = token
     log(f"[ok] Токен сохранён → {settings.ym_token_file}")
@@ -255,7 +268,7 @@ def _pick_bitrate(track, preferred: int, codec: str) -> int:
     return lower[0] if lower else bitrates[0]
 
 
-def download_track(track, settings: Settings, log: LogFn = _log_default) -> Optional[Path]:
+def download_track(track, settings: Settings, log: LogFn = _log_default, *, on_result=None, on_stage=None) -> Optional[Path]:
     from yandex_music.exceptions import InvalidBitrateError, YandexMusicError
 
     if track is None:
@@ -270,6 +283,9 @@ def download_track(track, settings: Settings, log: LogFn = _log_default) -> Opti
     path = _filepath(track, out, settings.codec, settings.template)
     if settings.skip_existing and path.exists() and path.stat().st_size > 0:
         log(f"[skip] {path.name}")
+        if on_result:
+            on_result({"status": "skipped", "files": [str(path)]})
+        log(f"[skip] {describe(path)}")
         return path
     if path.exists() and path.stat().st_size > 0:
         stem = f"{path.stem} [{track.id}]"
@@ -283,6 +299,8 @@ def download_track(track, settings: Settings, log: LogFn = _log_default) -> Opti
         track.download(str(temp_path), codec=codec, bitrate_in_kbps=bitrate)
 
     try:
+        if on_stage:
+            on_stage("Скачиваем аудио…")
         retry_call(
             lambda: download_once(settings.codec, br),
             attempts=3,
@@ -321,13 +339,18 @@ def download_track(track, settings: Settings, log: LogFn = _log_default) -> Opti
         log(f"[err] загрузка не создала корректный файл: {label}")
         return None
     temp_path.replace(path)
+    if on_stage:
+        on_stage("Сохраняем данные и обложку…")
     album_title = track.albums[0].title if track.albums else "Unknown Album"
     _embed_cover(path, track, settings.codec, album_title, settings, log)
     size_kb = path.stat().st_size // 1024 if path.exists() else 0
     log(
         f"[ok] {label}  [{format_duration_ms(track.duration_ms)}, "
-        f"{br} kbps, {size_kb} KB] → {path.name}"
+        f"вариант {br} кбит/с, {size_kb} КБ] → {path.name}"
     )
+    log(f"[ok] Получено: {describe(path)}")
+    if on_result:
+        on_result({"status": "downloaded", "files": [str(path)]})
     return path
 
 

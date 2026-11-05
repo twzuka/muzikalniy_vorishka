@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <title>Музыкальный воришка — пиксельный кот</title>
+  <g fill="#8956ad">
+    <rect x="5" y="11" width="20" height="14"/>
+    <rect x="7" y="8" width="16" height="5"/>
+    <rect x="7" y="6" width="4" height="4"/>
+    <rect x="18" y="6" width="4" height="4"/>
+    <rect x="24" y="13" width="4" height="10"/>
+    <rect x="27" y="3" width="4" height="16"/>
+    <rect x="8" y="24" width="4" height="4"/>
+    <rect x="15" y="24" width="4" height="4"/>
+    <rect x="21" y="24" width="4" height="4"/>
+  </g>
+  <g fill="#fffaf4">
+    <rect x="9" y="15" width="5" height="3"/>
+    <rect x="17" y="15" width="5" height="3"/>
+  </g>
+  <g fill="#17101d">
+    <rect x="12" y="15" width="2" height="2"/>
+    <rect x="17" y="15" width="2" height="2"/>
+  </g>
+</svg>

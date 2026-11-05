@@ -12,6 +12,7 @@ from muzikalniy_vorishka.common import (
     sanitize_filename,
 )
 from muzikalniy_vorishka.config import Settings
+from muzikalniy_vorishka.audio_report import changed, describe, snapshot
 
 LogFn = Callable[[str], None]
 
@@ -134,23 +135,14 @@ def search(query: str, settings: Settings, limit: int = 10) -> list[dict]:
     return results
 
 
-def _audio_files(folder: Path) -> set[Path]:
-    if not folder.exists():
-        return set()
-    exts = {".mp3", ".m4a", ".opus", ".ogg", ".wav", ".flac", ".webm", ".aac"}
-    try:
-        return {
-            p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in exts
-        }
-    except OSError:
-        return set()
-
-
 def download_url(
     url: str,
     settings: Settings,
     log: LogFn = _log_default,
     subfolder: Optional[str] = None,
+    *,
+    on_result=None,
+    on_stage=None,
 ) -> tuple[int, int]:
     """Download track / set / playlist from SoundCloud URL."""
     import yt_dlp
@@ -179,7 +171,25 @@ def download_url(
     )
 
     opts = _ydl_opts(settings, outtmpl)
-    before = _audio_files(out)
+    before = snapshot(out)
+    current_stage = None
+    reported_errors: set[str] = set()
+
+    def report_error(message: str) -> None:
+        if message in reported_errors:
+            return
+        reported_errors.add(message)
+        if "drm protected" in message.casefold():
+            log("[err] Эта запись защищена DRM и недоступна для загрузки. Попробуй другую ссылку или версию трека.")
+        else:
+            log(f"[err] {message}")
+
+    def stage(message):
+        nonlocal current_stage
+        if message != current_stage:
+            current_stage = message
+            if on_stage:
+                on_stage(message)
 
     class Logger:
         def debug(self, msg):
@@ -195,12 +205,14 @@ def download_url(
         def error(self, msg):
             if msg:
                 # demote pure postprocess ffmpeg noise if we still get a file
-                log(f"[err] {msg}")
+                report_error(msg)
 
     opts["logger"] = Logger()
     finished_names: list[str] = []
 
     def hook(d):
+        if d.get("status") == "downloading":
+            stage("Скачиваем аудио…")
         if d.get("status") == "finished":
             fn = d.get("filename") or ""
             if fn:
@@ -208,51 +220,66 @@ def download_url(
                 log(f"[..] {fn}")
 
     opts["progress_hooks"] = [hook]
+    opts["postprocessor_hooks"] = [lambda d: stage("Обрабатываем файл…") if d.get("status") == "started" else None]
 
     ok = fail = 0
     try:
+        stage("Получаем информацию о треке…")
         with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(url, download=True)
-            after = _audio_files(out)
-            new_files = after - before
+            after = snapshot(out)
+            new_files = changed(before, after)
 
             if not info and not new_files:
                 log("[err] пустой ответ")
                 return 0, 1
 
-            if "entries" in (info or {}):
-                entries = [e for e in (info.get("entries") or []) if e]
-                if not new_files and not (settings.skip_existing and after):
-                    log("[err] yt-dlp не создал аудиофайлы")
-                    return 0, max(len(entries), 1)
-                ok = max(len(new_files), len(entries) if settings.skip_existing else 0)
-                log(f"[ok] Скачано: {ok} → {out.resolve()}")
-            else:
-                if not new_files and not (settings.skip_existing and after):
-                    log("[err] yt-dlp не создал аудиофайл")
-                    return 0, 1
-                ok = 1
-                if info:
-                    title = info.get("title") or "track"
-                    artist = info.get("uploader") or ""
-                    log(f"[ok] {artist} — {title} → {out.resolve()}")
-                elif new_files:
-                    log(f"[ok] файл(ы): {', '.join(p.name for p in new_files)}")
+            entries = [e for e in (info.get("entries") or []) if e] if "entries" in (info or {}) else [info]
+            expected = set()
+            if settings.skip_existing and hasattr(ydl, "prepare_filename"):
+                for entry in entries:
+                    if not entry:
+                        continue
+                    try:
+                        candidate = Path(ydl.prepare_filename(entry))
+                        codec = "m4a" if settings.codec == "aac" else settings.codec
+                        if opts.get("postprocessors") and codec in {"mp3", "m4a", "opus"}:
+                            candidate = candidate.with_suffix(f".{codec}")
+                        if candidate in before:
+                            expected.add(candidate)
+                    except (TypeError, ValueError, OSError):
+                        continue
+            skipped = sorted(expected - set(new_files))
+            ok = len(new_files) + len(skipped)
+            fail = max(len(entries) - ok, 0) if entries else int(not ok)
+            if not ok:
+                log("[err] Не удалось подтвердить созданный или пропущенный аудиофайл")
+                return 0, max(fail, 1)
+            for path in new_files:
+                log(f"[ok] Получено: {describe(path)}")
+            for path in skipped:
+                log(f"[skip] Уже существует: {describe(path)}")
+            if fail:
+                log(f"[warn] Не удалось подтвердить файлов: {fail}")
+            if on_result:
+                on_result({"status": "partial" if fail else "downloaded" if new_files else "skipped", "downloaded": len(new_files), "skipped": len(skipped), "failed": fail, "files": [str(path) for path in (*new_files, *skipped)]})
     except Exception as e:
-        after = _audio_files(out)
-        new_files = after - before
+        after = snapshot(out)
+        new_files = changed(before, after)
         if new_files:
             # postprocess may throw after successful media download
             ok = len(new_files)
-            fail = 0
+            fail = 1
+            if on_result:
+                on_result({"status": "partial", "files": [str(path) for path in new_files]})
             log(
-                f"[ok] Аудио сохранено ({ok}) без конвертации: "
+                f"[warn] Аудио сохранено ({ok}), но обработка завершилась ошибкой: "
                 f"{', '.join(p.name for p in list(new_files)[:3])}"
             )
             if "ffmpeg" in str(e).lower() or "ffprobe" in str(e).lower():
                 log("[warn] Установите ffmpeg для конвертации в mp3")
         else:
-            log(f"[err] {e}")
+            report_error(str(e))
             fail = 1
     return ok, fail
 

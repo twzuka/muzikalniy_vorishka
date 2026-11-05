@@ -18,7 +18,7 @@ APP_PROXY_ENV = "MUZIKALNIY_VORISHKA_PROXY"
 YM_TOKEN_FILE = Path.home() / ".muzikalniy_vorishka_token"
 APP_CONFIG_DIR = Path(os.environ.get("APPDATA", Path.home() / ".config")) / "muzikalniy_vorishka"
 APP_CONFIG_FILE = APP_CONFIG_DIR / "config.json"
-CONFIG_VERSION = 1
+CONFIG_VERSION = 2
 # legacy location from older ymdown
 LEGACY_TOKEN_FILE = Path.home() / ".ym_token"
 
@@ -135,7 +135,14 @@ class Settings:
             if not isinstance(data, dict):
                 return
             if isinstance(data.get("output"), str):
-                self.output = Path(data["output"])
+                saved_output = Path(data["output"]).expanduser()
+                version = data.get("config_version")
+                from muzikalniy_vorishka.paths import legacy_default_downloads
+                if (os.name == "nt" and (not isinstance(version, int) or version < 2)
+                        and saved_output.resolve() == legacy_default_downloads().resolve()):
+                    self.output = default_downloads()
+                else:
+                    self.output = saved_output
             if isinstance(data.get("bitrate"), int):
                 self.bitrate = data["bitrate"]
             if isinstance(data.get("codec"), str):

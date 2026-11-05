@@ -7,6 +7,7 @@ yandex-music>=3.0.0
 
 # ── SoundCloud (+ общий движок скачивания) ─────────────────
 yt-dlp>=2024.8.0
+yt-dlp-ejs
 
 # ── Spotify (метаданные Spotify → аудио YouTube) ───────────
 spotdl>=4.2.5

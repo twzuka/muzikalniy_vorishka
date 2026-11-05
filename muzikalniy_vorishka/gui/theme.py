@@ -26,6 +26,14 @@ def stylesheet(settings: Settings) -> str:
         QLabel#title {{ font-size: 22pt; font-weight: 700; }}
         QLabel#section {{ color: {muted}; font-size: 9pt; font-weight: 700; }}
         QLabel#hint {{ color: {muted}; }}
+        QLabel#activityTitle {{ font-size: 12pt; font-weight: 700; }}
+        QLabel#accountDot {{ color: {muted}; font-size: 13pt; }}
+        QLabel#accountDot[accountState="verified"] {{ color: #68d6a0; }}
+        QLabel#accountDot[accountState="checking"] {{ color: #e4bc69; }}
+        QLabel#accountDot[accountState="attention"] {{ color: #ef9494; }}
+        QFrame#csvSelection {{ background: {bg}; border: 1px solid #39394a; border-radius: 8px; }}
+        QFrame#csvSelection QLabel {{ background: transparent; }}
+        QPushButton#journalButton {{ text-align: left; padding: 6px 10px; }}
         QPushButton {{ background: {panel}; border: 1px solid #39394a; border-radius: 8px; padding: 9px 15px; font-weight: 600; }}
         QPushButton:hover {{ border-color: {accent}; }}
         QPushButton:disabled {{ color: #6e6e7a; border-color: #30303a; }}
@@ -33,6 +41,9 @@ def stylesheet(settings: Settings) -> str:
         QPushButton#primary:hover {{ border: 2px solid #f4f2fa; padding: 8px 14px; }}
         QLineEdit, QPlainTextEdit, QComboBox, QSpinBox {{ background: {bg}; border: 1px solid #39394a; border-radius: 7px; padding: 8px; selection-background-color: {accent}; }}
         QLineEdit:focus, QComboBox:focus, QSpinBox:focus {{ border-color: {accent}; }}
+        QTableWidget {{ background: {bg}; border: 1px solid #39394a; border-radius: 7px; gridline-color: #303241; }}
+        QTableWidget::item {{ padding: 6px; }}
+        QHeaderView::section {{ background: {panel}; color: {muted}; padding: 8px; border: none; }}
         QProgressBar {{ background: {panel}; border: none; border-radius: 3px; min-height: 6px; max-height: 6px; text-align: center; }}
         QProgressBar::chunk {{ background: {accent}; border-radius: 3px; }}
     """

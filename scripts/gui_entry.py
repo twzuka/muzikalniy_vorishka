@@ -14,6 +14,10 @@ from muzikalniy_vorishka.gui import run_gui
 
 
 def main() -> int:
+    if len(sys.argv) > 1 and sys.argv[1] == "--download-worker":
+        from muzikalniy_vorishka.gui.download_process import main as run_download
+
+        return run_download()
     if len(sys.argv) > 1 and sys.argv[1] == "--spotdl":
         from muzikalniy_vorishka.spotdl_entry import run
 
