@@ -1,7 +1,6 @@
-# Copy to .env if you want (optional).
-# The app also reads these env vars directly.
+# Set these variables in the environment. The app does not load .env automatically.
 
-# Yandex Music OAuth token (or use in-app "Войти в аккаунт")
+# Yandex Music OAuth token (or use in-app "Войти")
 # MUZIKALNIY_VORISHKA_TOKEN=
 # YANDEX_MUSIC_TOKEN=
 
