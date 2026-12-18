@@ -14,6 +14,15 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 
+def test_installer_uses_project_requirements(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from scripts import install_deps
+
+    monkeypatch.chdir(tmp_path)
+    with patch.object(install_deps, "pip_install", return_value=0) as install:
+        assert install_deps.main([]) == 0
+    install.assert_called_once_with("install", "-r", str(ROOT / "requirements.txt"), python=None)
+
+
 def test_command_line_version() -> None:
     from muzikalniy_vorishka import __version__
 
