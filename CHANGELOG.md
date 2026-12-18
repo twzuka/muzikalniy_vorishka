@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Изменения в `main` после [v0.1.5](https://github.com/twzuka/muzikalniy_vorishka/releases/tag/v0.1.5).
+
+- Перевели окно с Tkinter на Qt (PySide6), сохранили терминальное меню. Добавили значок с пиксельным котом, вход в Яндекс по коду, проверку и смену аккаунта в окне.
+- Добавили импорт CSV для Яндекс Музыки и Spotify в окне с выбором совпадений и пропуском строк. В терминале доступна пакетная обработка CSV для Spotify.
+- Вынесли загрузку из окна в отдельный процесс. Поиск и загрузку можно остановить. В окне появились подробный журнал, сведения о полученном файле и кнопка его открытия.
+- Добавили проверку новых и изменённых аудиофайлов. Для Spotify альбомы и плейлисты сохраняются в отдельных папках, а при отсутствии Deno можно использовать Node.js 22+. В окне SoundCloud поддерживает поиск по названию с загрузкой первого результата.
+- В Windows по умолчанию используется системная папка «Загрузки». Исправили пути к исполняемым файлам в portable-скриптах Windows и к `requirements.txt` в помощнике установки.
+
 ## [0.1.5] — Themed desktop interface
 
 - The release packages include the new console-inspired block GUI.
@@ -19,7 +27,7 @@
 
 ## [0.1.2] — Cross-platform release packages
 
-- Linux x64 and macOS Intel/Apple Silicon portable CLI/GUI packages.
+- Linux x64 and macOS Apple Silicon portable CLI/GUI packages.
 - Release assets are published automatically together with Windows packages.
 
 ## [0.1.1] — Windows distribution
@@ -27,7 +35,6 @@
 - Windows Portable ZIP and Installer are published through GitHub Releases.
 - Release builds include CLI and GUI variants.
 - Release artifacts include SHA-256 checksums.
-- Linux x64 and macOS x64 portable CLI/GUI archives are published alongside Windows assets.
 
 ### Новые возможности
 
