@@ -27,7 +27,7 @@ python3 -m PyInstaller "${COMMON[@]}" --windowed \
   --name muzikalniy_vorishka-gui scripts/gui_entry.py
 
 cp README.md LICENSE* dist/ 2>/dev/null || true
-cp packaging/run_portable.sh packaging/run_portable_gui.sh dist/
+cp packaging/portable/run_portable.sh packaging/portable/run_portable_gui.sh dist/
 chmod +x dist/run_portable.sh dist/run_portable_gui.sh
 
 ARCHIVE="dist/muzikalniy_vorishka-${TAG}-${PLATFORM}-${ARCH}.tar.gz"

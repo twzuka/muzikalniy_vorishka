@@ -19,7 +19,6 @@ __pycache__/
 dist/
 build/
 develop-eggs/
-downloads/package/
 parts/
 sdist/
 var/
@@ -53,8 +52,7 @@ dmypy.json
 cython_debug/
 
 # ── App data (do not commit music / secrets) ──────────────
-downloads/*
-!downloads/.gitkeep
+downloads/
 *.mp3
 *.m4a
 *.flac
@@ -70,7 +68,6 @@ downloads/*
 .ym_token.refresh
 .env
 .env.*
-!.env.example
 
 # ── spotdl / local tools ──────────────────────────────────
 .spotdl/

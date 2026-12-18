@@ -104,7 +104,7 @@ def test_spotify_uses_internal_dispatch_when_frozen(monkeypatch: pytest.MonkeyPa
     assert spotify._spotdl_cmd() == ["app.exe", "--spotdl"]
 
 
-@pytest.mark.parametrize("entry_module", ["main", "scripts.gui_entry"])
+@pytest.mark.parametrize("entry_module", ["main", "scripts.gui_entry", "gui_entry"])
 def test_frozen_spotdl_entry_dispatches_arguments(entry_module: str, monkeypatch: pytest.MonkeyPatch) -> None:
     import importlib
     from muzikalniy_vorishka import spotdl_entry

@@ -1,42 +1,77 @@
-# Development
+# Разработка и сборка
 
-## Project layout
+Здесь описаны исходники `main`. Для установки и первого запуска см. [README](../README.md). В [стабильной v0.1.5](https://github.com/twzuka/muzikalniy_vorishka/releases/tag/v0.1.5) используется Tkinter, импорта CSV нет. В `main` значение `__version__` пока тоже равно `0.1.5`. Чтобы различать сборки, сверяйте коммит с тегом.
 
-- `muzikalniy_vorishka/ui.py`: terminal interface.
-- `muzikalniy_vorishka/gui/`: Qt window, settings, theme and download worker.
-- `muzikalniy_vorishka/sources/`: service adapters.
-- `scripts/`: installation helpers and the desktop entry point.
-- `packaging/`: build scripts and portable launchers.
-- `requirements/`: development and build dependencies.
-- `tests/`: unit, smoke, stress and optional integration tests.
+## Карта проекта
 
-## Tests
+| Путь | Назначение |
+| --- | --- |
+| `muzikalniy_vorishka/` | Приложение. Терминал в `ui.py`, Qt в `gui/`, адаптеры сервисов в `sources/`, чтение CSV в `track_list.py`. |
+| `scripts/` | Установка зависимостей, запуск GUI для сборки и генерация логотипа. |
+| [assets/logo/](../assets/logo/README.md) | SVG, PNG и значок Windows. |
+| `packaging/` | Сборочные скрипты и проект Inno Setup. Файлы запуска архивов находятся в `portable/`. |
+| `requirements.txt`, `requirements/` | Зависимости приложения, для разработки (`dev.txt`) и сборки (`build.txt`). |
+| `tests/`, `.github/` | Тесты, автоматические проверки и шаблон описания релиза. |
+| `docs/`, [CHANGELOG.md](../CHANGELOG.md) | Инструкции, пример переменных окружения и история изменений. |
 
-```powershell
+Перед отправкой изменений сверьте заголовки коммитов с [правилами и примерами в AGENTS.md](../AGENTS.md).
+
+## Точки входа
+
+Команды ниже выполняйте из корня проекта. После установки активируйте окружение через `.\.venv\Scripts\Activate.ps1` в PowerShell или `source .venv/bin/activate` в Bash.
+
+| Команда | Что происходит |
+| --- | --- |
+| `python main.py` | Открывает терминальное меню. Так работают и `run.bat` / `run.sh`. Для проверки версии используйте `python main.py --version`. |
+| `python -m muzikalniy_vorishka` | Вызывает терминальное меню напрямую через `__main__.py`, без разбора флагов `main.py`. |
+| `python main.py --gui` | Запускает окно Qt из исходников. |
+| `python scripts/gui_entry.py` | Запускает то же окно. Это вход для отдельной GUI-сборки PyInstaller. |
+| `python gui_entry.py` | Сохраняет старую команду из корня. Обёртка передаёт управление `scripts.gui_entry.main`. |
+
+Оба сборочных скрипта используют `main.py` для CLI и `scripts/gui_entry.py` для GUI. В собранном приложении GUI запускает отдельный процесс через `--download-worker`, а оба исполняемых файла поддерживают внутренний вызов `--spotdl`. При запуске из исходников процесс загрузки работает через `python -m muzikalniy_vorishka.gui.download_process`.
+
+## Данные и настройки
+
+- Настройки `config.json` и журнал `downloads.sqlite3` находятся в `%APPDATA%\muzikalniy_vorishka` на Windows и в `~/.config/muzikalniy_vorishka` на Linux и macOS.
+- По умолчанию в Windows используется системная папка «Загрузки», включая перенаправленную. На Linux и macOS запуск из исходников создаёт `downloads/` в проекте, а запуск через portable-скрипты использует `data/downloads/` рядом с ними. На Linux и macOS корень данных можно задать через `MUZIKALNIY_VORISHKA_DATA_DIR`. Выбранную папку загрузок можно изменить в настройках.
+- [Пример переменных окружения](environment.example) содержит имена для токена Яндекса и прокси. Файл `.env` автоматически не загружается. Токен также читается из `~/.muzikalniy_vorishka_token` или `~/.ym_token` и хранится открытым текстом.
+- Диагностика сети и версии инструментов доступны в настройках терминала. Если загрузчик не смог подтвердить совпадение или наличие файла, проверьте результат вручную.
+
+## Тесты
+
+Для тестов Qt на Ubuntu в CI установлены `libegl1`, `libopengl0` и `libxkbcommon0`. Тесты окна по умолчанию используют режим `offscreen`.
+
+```sh
 python -m pip install -r requirements/dev.txt
 python -m pytest -q -m "not live and not integration"
+python -m pytest -q -m stress
 ```
 
-Use `python -m pytest -q -m stress` for stress tests. External-service tests require `MUSIC_INTEGRATION=1`, network access and, for Yandex Music, a valid account token.
+Первая команда pytest уже включает стресс-тесты. Вторая повторяет их отдельно. [CI](../.github/workflows/ci.yml) проверяет Python 3.10–3.14 на Ubuntu с фильтром `not live`. Интеграционные тесты пропускаются без `MUSIC_INTEGRATION=1`. Для проверок внешних сервисов нужны сеть и, для Яндекса, действующий токен.
 
-On Ubuntu, Qt requires system libraries that can be installed with `sudo apt-get install libegl1 libopengl0 libxkbcommon0`.
+## Локальная сборка
 
-## Windows builds
+Выполняйте сборку на целевой системе с активным окружением. В CI используется Python 3.12. Скрипты устанавливают зависимости и **удаляют прежние каталоги `build/` и `dist/`**. Сохраните нужные файлы заранее.
+
+### Windows
 
 ```powershell
 .\packaging\build_windows.ps1 -SkipInstaller
 ```
 
-The portable archive is written to `dist/`. Install Inno Setup and run the script without `-SkipInstaller` to build the installer. Pass `-IncludeFfmpeg` to include the executable found on `PATH`.
+Результат — `dist\muzikalniy_vorishka-portable.zip`. Чтобы также получить `dist\installer\muzikalniy_vorishka-setup.exe`, установите Inno Setup, добавьте `ISCC.exe` в `PATH` и запустите скрипт без `-SkipInstaller`. Параметр `-IncludeFfmpeg` добавляет найденный в `PATH` исполняемый файл ffmpeg.
 
-Before creating a release tag, add `.github/release-notes/vX.Y.Z.md` with Russian release notes using the template in that directory. The release workflow uses that file and publishes a consistently named release.
+### Linux и macOS
 
-## Data and settings
+Выполните одну команду для своей платформы. Аргументы задают имя архива, кросс-компиляции нет.
 
-On Windows, settings and the download journal are stored in `%APPDATA%\muzikalniy_vorishka`. Source checkouts use `downloads/` by default; portable launchers use `data/downloads/`; installed builds use `%LOCALAPPDATA%\muzikalniy_vorishka\downloads`.
+```sh
+# Linux x64
+bash packaging/build_unix.sh linux x64 local
+# macOS Apple Silicon
+bash packaging/build_unix.sh macos arm64 local
+```
 
-Yandex Music tokens can be supplied through `MUZIKALNIY_VORISHKA_TOKEN` or `YANDEX_MUSIC_TOKEN`, or stored in `~/.muzikalniy_vorishka_token` or `~/.ym_token`. The terminal menu offers OAuth login.
+Архивы имеют вид `dist/muzikalniy_vorishka-local-<платформа>-<архитектура>.tar.gz`. Для проверки распакуйте архив и запустите `./run_portable.sh --version` и `./run_portable_gui.sh`. В Windows используйте `run_portable.bat` и `run_portable_gui.bat`. Оба каталога приложения должны остаться рядом со скриптами.
 
-An explicit proxy can be set through `MUZIKALNIY_VORISHKA_PROXY` or `YANDEX_MUSIC_PROXY`. Network diagnostics and tool versions are available in the terminal settings menu.
-
-CSV imports use UTF-8, support comma, semicolon and tab separators, and require artist and track columns. Existing-file checks for external downloaders cannot always confirm that the requested track is present; inspect the output when that matters.
+Локальная сборка ничего не публикует. [Процесс выпуска](../.github/workflows/release.yml) запускается при отправке тега вида `v*.*.*` и требует файл `.github/release-notes/vX.Y.Z.md` с русским описанием по [шаблону](../.github/release-notes/TEMPLATE.md).

@@ -8,7 +8,7 @@ import zlib
 from pathlib import Path
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1] / "assets" / "logo"
 SVG_NS = "{http://www.w3.org/2000/svg}"
 GRID = 32
 

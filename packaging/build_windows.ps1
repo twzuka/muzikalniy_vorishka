@@ -49,8 +49,8 @@ if ($IncludeFfmpeg) {
 }
 
 Copy-Item README.md dist\README.md
-Copy-Item packaging\run_portable.bat dist\run_portable.bat
-Copy-Item packaging\run_portable_gui.bat dist\run_portable_gui.bat
+Copy-Item packaging\portable\run_portable.bat dist\run_portable.bat
+Copy-Item packaging\portable\run_portable_gui.bat dist\run_portable_gui.bat
 Compress-Archive -Path dist\muzikalniy_vorishka, dist\muzikalniy_vorishka-gui,
     dist\README.md, dist\run_portable.bat, dist\run_portable_gui.bat `
     -DestinationPath dist\muzikalniy_vorishka-portable.zip -Force
